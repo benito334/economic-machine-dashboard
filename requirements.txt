@@ -1,6 +1,14 @@
 fredapi>=0.5.1
 wbgapi>=1.0.12
-duckdb>=0.10.0
+# Upper bound is load-bearing, not caution. DuckDB 2.0 made `register()` refuse
+# while a prior `execute()` result is undrained, which `store.upsert_signals`
+# does — every pipeline run dies at Pass 1 on 2.0.1. Found 2026-12-03 when a
+# rebuild on the public VM resolved 2.0.1 while the NAS image still held 1.5.6,
+# so the same commit passed 883 tests on one box and could not import on the
+# other. Fixing the code for 2.0 is real work (drain or close results across
+# store.py) and must be done against the suite, not blind — until then this
+# pin is what keeps the two boxes on the version the tests actually cover.
+duckdb>=1.5.0,<2.0.0
 pandas>=2.1.0
 numpy>=1.26.0
 scipy>=1.11.0
