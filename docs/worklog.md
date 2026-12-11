@@ -4,6 +4,166 @@ Log entries are newest-first. Each entry: date, what was done, what is next, any
 
 ---
 
+## 2026-12-11 — Pass 10 had been writing nothing for two months
+
+Found while running the pipeline end to end for the DuckDB 2.0 work (previous
+entry). Pass 10 logged a warning on every run and carried on:
+
+    [WARN] External validator verdicts: Connection Error: Can't open a
+    connection to same database file with a different configuration than
+    existing connections
+
+**`validator_verdicts` had gained no rows since 2026-10-09.** The table is what
+CreovaOne's `IndicatorsMachineMacroAdapter.validator_verdicts()` reads, so that
+consumer has been served a two-month-stale table. Nothing failed, because the
+pass is best-effort by design and only warns — the same convention the other
+isolated-force passes use.
+
+**Cause: one missing keyword argument.** `audit_benchmarks.chip_state()` threads
+its `conn` through every read except one — `gap_series(country)` at line 395,
+which therefore fell back to `inflation_anchor._connect()` and opened a second
+read-only connection to a file the pipeline already held open for writing.
+DuckDB refuses two configurations on one file in a process. `gap_series` has
+accepted a `conn` parameter all along; the call site simply never passed it.
+
+Fix is `gap_series(country, conn=conn)`. Verified on duckdb 2.0.1 **and** 1.5.4
+(it is version-independent, nothing to do with the 2.0 work): 0 verdicts before,
+**15 after** — 10 growth benchmarks, 5 inflation. The gap is visible in the
+table's own `as_of` values: rows for 2026-10-06 … 2026-10-09, then nothing, then
+today.
+
+**This is the 2026-10-03 bug, back at a new call site.** That session fixed
+exactly this failure by threading `conn` through `chip_state`'s read path. The
+2026-10-08 inflation re-anchor then wired `gap_series` into `chip_state` and
+called it without `conn`, reopening the hole five weeks later.
+
+**Why the existing tests could not catch it, which is the part worth keeping.**
+`test_persist_writes_one_row_per_benchmark` and
+`test_persist_is_idempotent_on_rerun` both run on `duckdb.connect(":memory:")`.
+An in-memory database has **no file**, so a reader that ignores the threaded
+`conn` and opens `DB_PATH` read-only reaches a *different* database and quietly
+succeeds. The tests were green for the whole two months. A test that cannot
+distinguish "threaded the connection" from "opened its own" is not a guard for
+this, however directly it seems to exercise the code.
+
+Three new tests in `tests/test_audit_benchmarks.py`, each verified to fail
+against the unfixed call site:
+
+- `test_persist_opens_no_second_connection` — monkeypatches `duckdb.connect` to
+  raise for the duration of the pass. The strongest of the three: it fails for
+  **any** reader in the chain that forgets to thread `conn`, not just this one,
+  which is the actual recurrence mode.
+- `test_persist_works_against_a_real_file_like_the_pipeline` — a file-backed
+  connection with every `DB_PATH` a reader might consult pointed at that same
+  file, so an unthreaded read raises the production error verbatim.
+- `test_chip_state_threads_its_conn_into_gap_series` — the specific call site.
+
+**Rule: a test for connection threading must use a file-backed DB or forbid
+`duckdb.connect` outright. `:memory:` hides the bug it is meant to catch.**
+
+Deliberately not changed: Pass 10 still swallows its exception and warns. That
+convention is right for a best-effort external-benchmark pass — a FRED outage
+should not fail the pipeline — but it is why this ran silently for two months.
+Worth a separate thought about whether "wrote 0 rows" deserves louder treatment
+than "a benchmark was unavailable". **Not** folded into this fix.
+
+**Next:** nothing blocking. The two-month hole in `validator_verdicts` is not
+backfillable — each row is a verdict as of its own date and the benchmarks are
+revised series; it will simply resume from today.
+
+---
+
+## 2026-12-10 — DuckDB 2.0 made clean, and the pin lifted
+
+`requirements.txt` carried `duckdb<2.0.0` from a week ago (`9f08a77`) with an
+honest note calling itself a workaround. This removes the need for it.
+
+**What was actually wrong, which is not what the pin said.** The pin blamed the
+`ALTER TABLE … ADD COLUMN IF NOT EXISTS` migrations in `init_schema()` for
+leaving a pending result. They do not. Probing 2.0.1 directly: DDL, DML,
+COMMIT/ROLLBACK and a fully drained `fetchall()` all leave the connection
+clean, and a bare `execute()` simply replaces whatever stream was pending. The
+*only* thing that blocks `register()`/`unregister()` is a **partially fetched
+SELECT** — `fetchone()`, `fetchmany()` — because `conn.execute()` returns the
+connection itself, so a half-read result leaves its stream open on it.
+
+In this codebase that was exactly one call: `delete_future_signals()` counting
+with `.fetchone()[0]`, immediately before `upsert_signals()` registers its
+staging frame. Pass 1, every run.
+
+**And it only bit when the count was zero.** With a future-dated row present,
+the function's own follow-up `DELETE` replaced the pending stream by luck and
+the next register worked. So the same code was fine or fatal depending on
+whether the DB happened to hold a forecast-dated row — which is the kind of
+thing that reads as "works on the NAS, dies on the VM". Both regression tests
+for it are now in the suite, the zero-row path named as the one that matters.
+
+**The fix** (`store/store.py`), three pieces:
+
+- `_scalar()` — first value of the first row, via `fetchall()`. The store layer
+  no longer does a partial fetch anywhere, and an AST-based guard test fails if
+  a `fetchone`/`fetchmany` call reappears in the module.
+- `_drain()` — `abort()` where it exists, no-op before 2.0 (where nothing is
+  blocked anyway, so the `>=1.5.0` floor is untouched). Defence in depth: these
+  connections are shared with the dashboard and the scripts, and a write should
+  not depend on what a reader did first.
+- `_staged()` — one context manager carrying the register, the
+  BEGIN/COMMIT/ROLLBACK and the unregister. The seven upsert functions had
+  near-identical copies of that block; they now share one, drained on both
+  sides. **No change to the write semantics**: still `INSERT … ON CONFLICT DO
+  UPDATE` via `_upsert_in_place`, PKs kept. The 2026-10-04 rule stands — no
+  DELETE-then-INSERT of full history was reintroduced, and the storage-growth
+  tests from that fix still pass.
+
+Also `indicators/vintage_store.py`, the only other module that registers a
+frame: its closing count is drained now too. It was safe where it stood (after
+the last unregister) but the rule has to hold in a function that registers in a
+loop, or the next edit puts the bug back.
+
+**Validation.** The failure never showed up in tests, so tests alone were not
+going to clear it.
+
+- Suite on **duckdb 2.0.1 + pandas 3.1.2**: 890 passed, 1 failed.
+- Suite on **duckdb 2.0.1 + pandas 3.0.6** (what the NAS runs): same, 890/1.
+- Suite on **duckdb 1.5.4 + pandas 2.3.3** (the old floor): same, 890/1.
+- The one failure, `test_commodity_hubs_two_vote_split_live`, **pre-dates this
+  work** — verified at HEAD on the old stack. It is live-data drift: Brazil's
+  `sovereign_squeeze` has since fired and the test still asserts `is False`.
+  Left alone deliberately; whether BR's squeeze is real is a methodology call,
+  not a dependency fix. **Picked up as an open item.**
+- Real pipeline, end to end on 2.0.1, all 12 passes, all 14 economies: 0
+  errors, 0 sanity warnings. Pass 1 — the pass that died — ran for every
+  country. Run against a byte copy of the production DB with the production
+  config; **production was left untouched.**
+- Ran twice in a row: file size flat across runs, no leak.
+
+**Pins, and why they are bounds and not equalities.** The incident was not a
+bad version, it was an unbounded `>=` — a VM rebuild resolved duckdb 2.0.1
+while the NAS image held 1.5.6, so one commit passed the suite on one box and
+could not get past Pass 1 on the other. Bounds are now to the next major:
+`duckdb>=1.5.0,<3.0.0`, `pandas>=2.1.0,<4.0.0`, plus `numpy<3.0.0` and
+`scipy<2.0.0`, which had the same shape.
+
+pandas is bounded at 4, not 3, on purpose: **both boxes already run pandas 3**
+(NAS 3.0.6, VM 3.1.2), so `<3.0.0` would have forced a downgrade on both to
+"restore" a version neither has. The bound describes what is deployed and what
+was tested. One thing to be honest about: a major bound does **not** stop the
+3.0.6-vs-3.1.2 drift between the two boxes. If that needs to stop, it wants a
+lockfile, and that is a separate decision.
+
+**One test had to change, and it is worth knowing why.** pandas 3 *fixed* the
+mixed ns/us `merge_asof` error that `charting_data.align_as_of` was written to
+dodge (worklog 2026-10-07), so
+`test_align_as_of_makes_mixed_precision_frames_mergeable` was asserting a
+`MergeError` that no longer raises. The raise is now asserted only on pandas
+< 3, and the test asserts the helper's actual contract — both sides come out on
+one precision — on every version. The helper itself is still required on 2.x.
+
+**Next:** the Brazil `sovereign_squeeze` test assertion, which is a data
+question. And the VM/NAS version drift is bounded but not pinned.
+
+---
+
 ## 2026-10-09 (2) — A working agreement, a bug of my own, and PR #4 merged
 
 The owner said they were lost in the nuance and are not a specialist in these

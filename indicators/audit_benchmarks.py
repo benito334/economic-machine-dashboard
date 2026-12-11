@@ -392,7 +392,13 @@ def chip_state(
         t["iz"] = float(dyn_df["dyn_iz"].iloc[-1])
     from dashboard.charting import gap_at
     from indicators.inflation_anchor import gap_series
-    _ig, _igh = gap_at(gap_series(country), hist["as_of"].iloc[-1])
+    # `conn=conn` is load-bearing: without it gap_series opens its own
+    # read_only connection, and two connections to one DuckDB file with
+    # different configurations cannot coexist in a process. The pipeline calls
+    # this pass holding a writable connection, so omitting it raised
+    # ConnectionException on every run — swallowed by Pass 10's best-effort
+    # `except`, which logged a warning and wrote zero validator verdicts.
+    _ig, _igh = gap_at(gap_series(country, conn=conn), hist["as_of"].iloc[-1])
     g_chip, i_chip = _classify_regime(g, i, g_d, i_d, t,
                                       i_gap=_ig, i_gap_history=_igh)
 

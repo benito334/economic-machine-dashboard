@@ -333,6 +333,127 @@ def test_persist_writes_one_row_per_benchmark(monkeypatch):
     assert df["chip_label"].notna().all()
 
 
+# ── The 2026-12-11 regression: `:memory:` cannot catch this class of bug ─────
+# The two tests above passed throughout a period when Pass 10 wrote ZERO rows in
+# production. `_mem_conn()` is `duckdb.connect(":memory:")`, which has no file —
+# so a reader that ignores the threaded `conn` and opens `DB_PATH` read_only
+# reaches a *different* database and quietly succeeds. In the pipeline both point
+# at one file, two configurations collide, and `ConnectionException` is swallowed
+# by Pass 10's best-effort `except`.
+#
+# That is what happened: the 2026-10-08 inflation re-anchor wired `gap_series`
+# into `chip_state` and called it without `conn`, reintroducing — at a new call
+# site — the exact bug the 2026-10-03 fix had removed. `validator_verdicts`
+# stopped gaining rows after 2026-10-09 and nothing failed. The table is what
+# CreovaOne's adapter reads.
+#
+# So the guard cannot be "does it work on an in-memory DB". It has to be either
+# "no second connection is opened at all" or "it works against a real file".
+
+def _file_conn(tmp_path, monkeypatch):
+    """A writable FILE-backed connection, with every DB_PATH a reader might use
+    pointed at that same file — so an unthreaded read hits the real conflict."""
+    import duckdb
+    from indicators.models import CompositeSnapshot
+    from store.store import init_schema, upsert_composites
+
+    db = tmp_path / "audit.duckdb"
+    monkeypatch.setattr("store.store.DB_PATH", db)
+    monkeypatch.setattr("indicators.audit_benchmarks.DB_PATH", db)
+    monkeypatch.setattr("indicators.inflation_anchor.DB_PATH", db)
+
+    conn = duckdb.connect(str(db))
+    init_schema(conn)
+    idx = pd.date_range("2015-01-31", periods=120, freq="ME")
+    rng = np.random.default_rng(42)
+    upsert_composites(conn, [
+        CompositeSnapshot(
+            country="US", as_of=d.date(),
+            growth_score=float(rng.normal(0, 1)), inflation_score=float(rng.normal(0, 1)),
+            n_growth_signals=10, n_inflation_signals=5, n_forces=5,
+        )
+        for d in idx
+    ])
+    return conn
+
+
+def _fake_panel_factory(seed):
+    idx = pd.date_range("2010-01-31", periods=120, freq="ME")
+    rng = np.random.default_rng(seed)
+
+    def fake_panel(axis, force_refresh=False):
+        return pd.DataFrame(
+            {b.key: pd.Series(rng.normal(0, 1, 120), index=idx)
+             for b in ab.benchmarks_for(axis)}
+        )
+    return fake_panel
+
+
+def test_persist_opens_no_second_connection(monkeypatch):
+    """Nothing in the pass may open its own connection when one was handed in.
+
+    Stronger than checking one call site: this fails for ANY reader in the
+    chain that forgets to thread `conn`, which is how the same bug came back
+    at a new call site five weeks after it was fixed at the old one.
+    """
+    import duckdb
+    monkeypatch.setattr(ab, "load_benchmark_panel", _fake_panel_factory(7))
+    conn = _mem_conn()
+
+    opened: list = []
+
+    def refuse(*args, **kwargs):
+        opened.append((args, kwargs))
+        raise AssertionError(
+            f"persist_validator_verdicts opened its own connection: "
+            f"{args[:1]} {kwargs} — thread the caller's `conn` instead"
+        )
+
+    monkeypatch.setattr(duckdb, "connect", refuse)
+    n = ab.persist_validator_verdicts(country="US", conn=conn)
+    assert opened == []
+    assert n == len(ab.GROWTH_BENCHMARKS) + len(ab.INFLATION_BENCHMARKS)
+
+
+def test_persist_works_against_a_real_file_like_the_pipeline(tmp_path, monkeypatch):
+    """The pipeline's actual shape: a writable connection to a real file.
+
+    An unthreaded reader opening the same path read_only raises
+    "Can't open a connection to same database file with a different
+    configuration than existing connections" here, exactly as in production.
+    """
+    monkeypatch.setattr(ab, "load_benchmark_panel", _fake_panel_factory(8))
+    conn = _file_conn(tmp_path, monkeypatch)
+
+    n = ab.persist_validator_verdicts(country="US", conn=conn)
+    assert n == len(ab.GROWTH_BENCHMARKS) + len(ab.INFLATION_BENCHMARKS)
+
+    from store.store import query_latest_validator_verdicts
+    assert len(query_latest_validator_verdicts(conn, "US")) == n
+    conn.close()
+
+
+def test_chip_state_threads_its_conn_into_gap_series(monkeypatch):
+    """The specific call site that broke, asserted directly.
+
+    `chip_state` reads the inflation gap to classify the inflation chip; that
+    read must go through the caller's connection like every other one.
+    """
+    from indicators import inflation_anchor
+
+    seen: dict = {}
+    real = inflation_anchor.gap_series
+
+    def spy(country, *args, conn=None, **kwargs):
+        seen["conn"] = conn
+        return real(country, *args, conn=conn, **kwargs)
+
+    monkeypatch.setattr(inflation_anchor, "gap_series", spy)
+    conn = _mem_conn()
+    ab.chip_state(country="US", conn=conn)
+    assert seen["conn"] is conn, "chip_state did not pass its conn to gap_series"
+
+
 def test_persist_is_idempotent_on_rerun(monkeypatch):
     idx = pd.date_range("2010-01-31", periods=120, freq="ME")
     rng = np.random.default_rng(3)

@@ -12,6 +12,54 @@
 
 ---
 
+## Open items (updated 2026-12-11)
+
+### Pass 10 / validator_verdicts — FIXED 2026-12-11
+
+`chip_state()` was not passing its `conn` to `gap_series()`, so Pass 10 raised,
+warned and wrote zero rows from 2026-10-09 until now. One keyword argument.
+Detail in `docs/worklog.md` 2026-12-11.
+
+- **`validator_verdicts` has a two-month hole and it is not backfillable** —
+  each row is a verdict as of its own date against benchmark series that get
+  revised. It resumes from today. If CreovaOne drew conclusions from that table
+  between 2026-10-09 and 2026-12-11, they were reading one stale row set.
+- **Worth a decision, not folded into the fix:** Pass 10 swallows its exception
+  and warns, which is the right convention for a best-effort external-benchmark
+  pass (a FRED outage must not fail the pipeline) — but it is exactly why this
+  was silent for two months. "Wrote 0 rows" may deserve louder treatment than
+  "one benchmark was unavailable".
+- ⚠ **Testing rule that came out of it:** a test for connection threading must
+  use a file-backed DB or forbid `duckdb.connect` outright. The two existing
+  tests used `:memory:`, which has no file, so an unthreaded reader reached a
+  different database and passed. They were green the whole time.
+
+---
+
+## Open items (updated 2026-12-10)
+
+### DuckDB 2.0 / dependency pins — DONE 2026-12-10
+
+`duckdb<2.0.0` is lifted; bounds are now to the next major on duckdb, pandas,
+numpy and scipy. Detail in `docs/worklog.md` 2026-12-10 and the CLAUDE.md
+status block. Two things left behind it, both carried in CLAUDE.md's open list:
+
+- **Brazil's `sovereign_squeeze` vs `test_commodity_hubs_two_vote_split_live`.**
+  The test asserts `is False`; the flag has fired. It is the only failure in the
+  suite on every dependency stack tried, and it pre-dates this work. **Decide
+  whether BR's squeeze is real before touching the assertion** — editing the
+  test to match the data would bury a methodology question.
+- **VM/NAS drift is bounded, not pinned.** pandas 3.0.6 (NAS) vs 3.1.2 (VM) is
+  still possible inside the bound. Wants a lockfile if it matters.
+
+**Deploy note:** the VM and the NAS build separate images from the same
+Dockerfile, and `docker compose build charting` does NOT rebuild `pipeline` or
+`scheduler` (memory `feedback-docker-rebuild`). Both boxes need a rebuild to
+pick the new `requirements.txt` up; until they do, the VM keeps whatever it
+resolved and the NAS keeps 1.5.6 — which the fix now supports either way.
+
+---
+
 ## Open items (updated 2026-10-08)
 
 ### From the 2026-10-08 regime/beta session — ALL CLOSED, merged in PR #4 (`cb388b2`)
