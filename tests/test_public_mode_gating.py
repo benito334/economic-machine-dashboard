@@ -251,11 +251,66 @@ def test_banner_wording_follows_deploy_kind(monkeypatch):
             for ch in node.children
         )
 
-    assert "Live instance" in banner_text("live")
-    assert "not live" not in banner_text("live")
-    # Unset must keep the pre-existing Cloud Run wording.
-    assert "Static demo snapshot" in banner_text(None)
-    assert "Static demo snapshot" in banner_text("snapshot")
+    # Wording was trimmed 2026-12-10 to fit the User Guide link on one line.
+    # These assert the MEANING each deploy owes its visitors, not the phrasing:
+    # which kind of instance it is, and that a live one is not called static.
+    live_txt = banner_text("live")
+    assert "Live" in live_txt and "updated nightly" in live_txt
+    assert "not live" not in live_txt
+    assert "read-only" in live_txt
+    # Unset must still read as the frozen Cloud Run deploy, not the live one.
+    for kind in (None, "snapshot"):
+        snap = banner_text(kind)
+        assert "Static snapshot" in snap and "not live" in snap
+
+
+def test_banner_links_the_user_guide(monkeypatch):
+    """Added 2026-12-10. The bar is the only thing every visitor sees on every
+    page, so it is where a newcomer gets pointed at the guide. Pins the
+    destination, not the copy."""
+    import dashboard.charting as c
+    from dash.development.base_component import Component
+
+    monkeypatch.setenv("DEPLOY_KIND", "live")
+    monkeypatch.setattr(c, "PUBLIC_MODE", True)
+
+    def walk(n):
+        if isinstance(n, (list, tuple)):
+            for x in n:
+                yield from walk(x)
+            return
+        if isinstance(n, Component):
+            yield n
+            yield from walk(getattr(n, "children", None))
+
+    hrefs = {getattr(n, "href", None) for n in walk(c._static_banner())}
+    assert "/guide" in hrefs, "public banner no longer links the User Guide"
+
+
+def test_banner_stays_short_enough_for_one_line(monkeypatch):
+    """The reason the copy was trimmed. Two links plus the provenance text wrap
+    to a second line if the wording creeps back up, which looks broken rather
+    than informative. Generous bound — this catches a return to prose, not a
+    few characters of drift."""
+    import dashboard.charting as c
+    from dash.development.base_component import Component
+
+    monkeypatch.setenv("DEPLOY_KIND", "live")
+    monkeypatch.setattr(c, "PUBLIC_MODE", True)
+
+    def strings(n):
+        if isinstance(n, str):
+            yield n
+            return
+        if isinstance(n, (list, tuple)):
+            for x in n:
+                yield from strings(x)
+            return
+        if isinstance(n, Component):
+            yield from strings(getattr(n, "children", None))
+
+    text = "".join(strings(c._static_banner()))
+    assert len(text) <= 130, f"banner is {len(text)} chars, will wrap: {text!r}"
 
 
 def test_banner_absent_when_not_public(monkeypatch):

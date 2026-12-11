@@ -1843,16 +1843,26 @@ def _static_banner():
     through = _static_data_through()
     dated = f" · data through {through}" if through else ""
     live = os.environ.get("DEPLOY_KIND", "snapshot").strip().lower() == "live"
-    label = (f"📊 Live instance{dated}, updated nightly — read-only. "
+    # Wording trimmed 2026-12-10 to make room for the User Guide link without
+    # the bar wrapping to a second line. What was cut is phrasing, not meaning:
+    # the live/snapshot distinction, the data vintage and "read-only" all
+    # survive, because those are the three things a visitor is owed. The GitHub
+    # link lost its invitation ("run it yourself") rather than its destination.
+    label = (f"📊 Live, updated nightly{dated} · read-only · "
              if live else
-             f"📊 Static demo snapshot{dated} — read-only, not live. ")
+             f"📊 Static snapshot{dated} · not live, read-only · ")
+    link_style = {"color": "inherit", "textDecoration": "underline",
+                  "fontWeight": "600"}
     return html.Div(
         [
             html.Span(label, style={"opacity": "0.9"}),
-            html.A("View the source & run it yourself on GitHub →",
-                   href=_REPO_URL, target="_blank",
-                   style={"color": "inherit", "textDecoration": "underline",
-                          "fontWeight": "600"}),
+            # New here? goes FIRST: a visitor who needs it is the one least
+            # likely to read to the end of the bar.
+            dcc.Link("New here? Start with the User Guide →", href="/guide",
+                     style=link_style),
+            html.Span(" · ", style={"opacity": "0.6"}),
+            html.A("Source →", href=_REPO_URL, target="_blank",
+                   style=link_style),
         ],
         style={
             "background": "var(--slider-accent, #E8A317)",
@@ -2293,7 +2303,14 @@ app.clientside_callback(
 # ── Routing callback ──────────────────────────────────────────────────────────
 
 _PAGE_MAP = {
-    "/":              _page_command_center,   # command center is the front door (roadmap Phase CC)
+    # Landing page is Relative Cycles as of 2026-12-10 (owner's instruction).
+    # Command Center is NOT orphaned by this: its nav entry has always pointed
+    # at "/country", not "/", so it keeps its own front door.
+    #
+    # "/" is also normalised to "/relative" by the redirect callback below, so
+    # this entry only renders in the instant before that lands — but it has to
+    # be the relative view, or the visitor sees Command Center flash first.
+    "/":              _page_relative_view,
     "/country":       _page_command_center,
     "/relative":      _page_relative_view,
     "/fed":           _page_fed_monitor,
@@ -2358,6 +2375,33 @@ def route_page(pathname: str, search: str = "", session: str = None, tz: str = N
     fn = _PAGE_MAP.get(pathname)
     layout = fn() if fn else html.Div(f"Page '{pathname}' not found", className="p-4 text-muted")
     return layout, {"page": pathname}
+
+
+# Normalise the bare root to /relative, so the address bar and the sidebar
+# agree with what is on screen. `_PAGE_MAP["/"]` already renders the right page
+# — this is about the other two halves of "being on a page".
+#
+# It has to be done this way round. The nav links are `dbc.NavLink(active=
+# "exact")`, which matches the live pathname against each href in the browser;
+# `_left_nav()` is built once at import, so there is no server-side moment at
+# which "/" could be taught to light up the /relative entry. Left alone, a
+# visitor landing on the root gets the Relative Cycles page with NOTHING
+# highlighted in the sidebar.
+#
+# Keyed off `page-trigger` rather than `url.pathname` because a callback may not
+# take its own Output as an Input — route_page already writes page-trigger, so
+# this rides on that instead. No loop: the redirect sets "/relative",
+# route_page re-fires and writes page-trigger {"page": "/relative"}, and this
+# then returns no_update.
+app.clientside_callback(
+    "function(trig){"
+    "  var p = (trig && trig.page) || '';"
+    "  if (p === '/') { return '/relative'; }"
+    "  return window.dash_clientside.no_update;"
+    "}",
+    Output("url", "pathname"),
+    Input("page-trigger", "data"),
+)
 
 
 # Generate a per-tab session id once (unique-visitor proxy for traffic metrics).

@@ -103,9 +103,33 @@ def test_render_other_countries_no_crash(country):
 
 
 def test_routes_registered():
+    """Command Center moved off the root on 2026-12-10 — the landing page is
+    Relative Cycles now. `/country` is its real front door and always was: the
+    sidebar entry has pointed there since the page was built, so the page is
+    reachable exactly as before. This pins that it keeps that door."""
     import dashboard.charting as charting
-    assert charting._PAGE_MAP["/"] is charting._page_command_center
     assert charting._PAGE_MAP["/country"] is charting._page_command_center
+    assert charting._PAGE_MAP["/"] is charting._page_relative_view
+
+
+def test_command_center_still_reachable_from_the_nav():
+    """The guard that matters after moving it off the root: a page whose only
+    nav link pointed at "/" would now be orphaned in place — still routed,
+    never clicked. Command Center's link points at /country, so it is not."""
+    from dash.development.base_component import Component
+    import dashboard.charting as charting
+
+    def walk(n):
+        if isinstance(n, (list, tuple)):
+            for x in n:
+                yield from walk(x)
+            return
+        if isinstance(n, Component):
+            yield n
+            yield from walk(getattr(n, "children", None))
+
+    hrefs = {h for h in (getattr(n, "href", None) for n in walk(charting._left_nav())) if h}
+    assert "/country" in hrefs, "Command Center lost its nav entry"
 
 
 # ── 2026-07-06 unification audit (Ray rulings) ────────────────────────────────
