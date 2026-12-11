@@ -219,19 +219,50 @@ def test_module_does_not_zscore_census_construction():
 
 # ── operator gating (the public Cloud Run deploy runs PUBLIC_MODE=1) ─────────
 
-def test_ai_capex_route_is_operator_only():
-    """deploy/cloudrun/Dockerfile sets PUBLIC_MODE=1, and a push to main
-    auto-deploys it. The page must therefore be gated two ways: hidden from
-    the nav, AND blocked by direct URL in route_page via this frozenset."""
+def test_ai_capex_route_is_public():
+    """Public since 2026-12-10 on the owner's instruction.
+
+    It was never gated for a licensing reason — `docs/ai_bubble_monitor_plan.md`
+    §10.2 records that none of the sources carries a constraint, and that the
+    page was held back only until its caveat copy settled, to be flipped after.
+    The page is still Phase 1 of 4 (Tier-1 triggers only); that is a
+    completeness question, not a gating one, and the page says so on its face —
+    see test_phase1_scope_is_stated_on_the_page below."""
     from dashboard.app_mode import OPERATOR_ONLY_ROUTES
-    assert "/ai-capex-cycle" in OPERATOR_ONLY_ROUTES
+    assert "/ai-capex-cycle" not in OPERATOR_ONLY_ROUTES
 
 
-def test_ai_capex_nav_link_is_inside_the_public_mode_guard():
-    """The nav entry must sit in charting.py's `[] if PUBLIC_MODE else [...]`
-    block alongside Bubble Gauge — a route that is gated but still listed in
-    the sidebar leaks its existence on the public deploy."""
+def test_ai_capex_nav_link_is_not_public_mode_gated():
+    """The converse of the old guard: the nav entry must NOT sit inside a
+    `[] if PUBLIC_MODE else [...]` splice, or the page is reachable by URL but
+    invisible to the visitors it was just opened up for."""
     import pathlib
     src = pathlib.Path("dashboard/charting.py").read_text()
-    guard = src.split("*([] if PUBLIC_MODE else [")[1].split("]),")[0]
-    assert "/ai-capex-cycle" in guard
+    for guard in src.split("*([] if PUBLIC_MODE else [")[1:]:
+        assert "/ai-capex-cycle" not in guard.split("]),")[0]
+
+
+def test_phase1_scope_is_stated_on_the_page():
+    """Now that visitors see it, the page carrying its own limits is load-bearing
+    rather than courtesy: a Tier-1-only trigger layer must not read as a finished
+    5-stage classifier. `_header()` is pure (no network, no cache), so this pins
+    the caveat without rendering the metric cards."""
+    from dash.development.base_component import Component
+    from dashboard.ai_capex_monitor import _header
+
+    def strings(node):
+        if isinstance(node, str):
+            yield node
+            return
+        if isinstance(node, (list, tuple)):
+            for item in node:
+                yield from strings(item)
+            return
+        if isinstance(node, Component):
+            yield from strings(getattr(node, "children", None))
+
+    text = " ".join(strings(_header())).lower()
+    assert "tier-1" in text or "tier 1" in text, \
+        "AI capex page no longer says it is the trigger layer only"
+    assert "confirmation infrastructure" in text, \
+        "AI capex page dropped the 'not foresight' caveat"

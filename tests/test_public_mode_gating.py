@@ -209,10 +209,24 @@ def test_operator_nav_does_link_those_routes(monkeypatch):
 
     monkeypatch.setattr(c, "PUBLIC_MODE", False)
     hrefs = {h for h in (getattr(n, "href", None) for n in _walk(c._left_nav())) if h}
-    # /valuations is deliberately absent: it was merged into /bubble-gauge on
-    # 2026-10-06 and survives only as a route alias, not as its own nav entry.
-    for route in ("/weight-audit", "/weight-history", "/bubble-gauge"):
+    for route in ("/weight-audit", "/weight-history"):
         assert route in hrefs, f"{route} vanished from the operator nav"
+
+
+def test_public_nav_shows_the_read_only_monitors(monkeypatch):
+    """Opened up 2026-12-10. These are read-only pages, so they are NOT in
+    OPERATOR_ONLY_ROUTES — which means the generic leak test above can no longer
+    catch them being dropped from the public nav. Pin them explicitly.
+
+    /valuations is deliberately absent: it was merged into /bubble-gauge on
+    2026-10-06 and survives only as a route alias, not as its own nav entry.
+    """
+    from dashboard import charting as c
+
+    monkeypatch.setattr(c, "PUBLIC_MODE", True)
+    hrefs = {h for h in (getattr(n, "href", None) for n in _walk(c._left_nav())) if h}
+    for route in ("/bubble-gauge", "/ai-capex-cycle"):
+        assert route in hrefs, f"{route} vanished from the public nav"
 
 
 # ── provenance banner must match the deployment it is running on ─────────────

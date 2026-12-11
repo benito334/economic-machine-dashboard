@@ -83,18 +83,24 @@ app = dash.Dash(
 )
 server = app.server  # expose Flask for Gunicorn / production
 
-# ── Valuations page (operator-only) — served as a self-contained static app via
-# gated Flask routes so it never appears on the public/cloud deploy. The HTML is
-# the same artifact as standalone/buffett_valuations_dashboard.html; its data
-# comes from DATA_DIR/buffett_data.json (pipeline Pass 8), falling back to the
-# repo-bundled copy. In PUBLIC_MODE both routes 404 (nav + /valuations also gated).
+# ── Valuations — served as a self-contained static app via these two Flask
+# routes. The HTML is the same artifact as
+# standalone/buffett_valuations_dashboard.html; its data comes from
+# DATA_DIR/buffett_data.json (pipeline Pass 8), falling back to the repo-bundled
+# copy.
+#
+# Both routes used to 404 under PUBLIC_MODE. That gate came off on 2026-12-10
+# with the page itself: these serve the iframe INSIDE /bubble-gauge, so leaving
+# them gated while the page went public would have rendered a public page with a
+# dead frame — the failure mode is silent, because the iframe just shows nothing.
+# Both are read-only file sends; neither writes state.
 _VAL_HTML = Path(__file__).resolve().parent.parent / "standalone" / "buffett_valuations_dashboard.html"
 
 
 @server.route("/valuations/app")
 def _valuations_app():
     import flask
-    if PUBLIC_MODE or not _VAL_HTML.exists():
+    if not _VAL_HTML.exists():
         flask.abort(404)
     return flask.send_file(str(_VAL_HTML))
 
@@ -103,8 +109,6 @@ def _valuations_app():
 def _valuations_data():
     import flask
     from indicators.valuations import data_path
-    if PUBLIC_MODE:
-        flask.abort(404)
     p = data_path()
     if not p.exists():
         flask.abort(404)
@@ -992,14 +996,14 @@ def _left_nav() -> html.Div:
             _nl("🗂", "Debt Cycle Monitor", "/case-study", nav_id="navlnk-case-study"),
             _nl("📐", "Market Expectations", "/market-expectations", nav_id="navlnk-market-exp"),
             _nl("🧪", "Regime Validator", "/validator-audit", nav_id="navlnk-validator-audit"),
-            # Operator-only. Valuations + Bubble Gauge are one page as of
-            # 2026-10-06 — the Buffett app on top, the three bubble
-            # dimensions below it — so this is also the old /valuations entry.
-            *([] if PUBLIC_MODE else [
-                _nl("\U0001fae7", "Valuations & Bubbles", "/bubble-gauge",
-                    nav_id="navlnk-bubble-gauge"),
-                _nl("⚡", "AI Capex Cycle", "/ai-capex-cycle", nav_id="navlnk-ai-capex"),
-            ]),
+            # Public since 2026-12-10 (were operator-only). Valuations + Bubble
+            # Gauge are one page as of 2026-10-06 — the Buffett app on top, the
+            # three bubble dimensions below it — so this is also the old
+            # /valuations entry. Both are read-only, so neither belongs in
+            # OPERATOR_ONLY_ROUTES, which is now exactly the shared-state writers.
+            _nl("\U0001fae7", "Valuations & Bubbles", "/bubble-gauge",
+                nav_id="navlnk-bubble-gauge"),
+            _nl("⚡", "AI Capex Cycle", "/ai-capex-cycle", nav_id="navlnk-ai-capex"),
         ], icon="🖥", open_default=True),
 
         # ── Signals — the per-force drill-down pages ──────────────────────────

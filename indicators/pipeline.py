@@ -1370,6 +1370,24 @@ def run(force_refresh: bool = False, print_latest: bool = False) -> None:
     except Exception as exc:
         logger.warning("[WARN] Bubble-gauge cache refresh: %s", exc)
 
+    # ── Pass 12b: AI-capex cache refresh ───────────────────────────────────
+    # Same TTL-cache + stale-fallback contract as Pass 12, and warmed here for
+    # the same reason — except that reason got sharper on 2026-12-10, when
+    # /ai-capex-cycle went public. `compute_ai_capex_metrics()` runs inside the
+    # page render, so an EXPIRED cache makes a VISITOR's page load perform the
+    # Census C30 / EIA-930 download on the request thread. The EIA-930 TTL is 12
+    # hours against a 03:00 import, so without this the cache is cold every
+    # afternoon and concurrent visitors each fetch. Warming it nightly keeps the
+    # render a cache read.
+    print("\n─── Pass 12b: AI-capex cache refresh ───────────────────────────────")
+    try:
+        from indicators.ai_capex import compute_ai_capex_metrics
+        metrics = compute_ai_capex_metrics()
+        ok = [k for k, v in metrics.items() if v is not None]
+        print(f"  AI-capex cache checked — {len(ok)}/{len(metrics)} metrics available")
+    except Exception as exc:
+        logger.warning("[WARN] AI-capex cache refresh: %s", exc)
+
     # ── Summary ────────────────────────────────────────────────────────────
     print()
     print("─── Summary ───────────────────────────────────────────────────────")

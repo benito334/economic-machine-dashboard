@@ -22,7 +22,16 @@ PUBLIC_MODE: bool = os.environ.get("PUBLIC_MODE", "").strip().lower() in (
     "1", "true", "yes", "on")
 
 # Routes hidden from the public/cloud view — blocked even by direct URL.
-# (Shared-write operator tools, plus the Buffett valuation page, which the user
-#  keeps off the public deploy.)
-OPERATOR_ONLY_ROUTES = frozenset({"/weight-audit", "/weight-history", "/valuations", "/bubble-gauge",
-                                 "/ai-capex-cycle"})
+#
+# This set is now exactly the shared-STATE WRITERS. That is the whole criterion:
+# a page belongs here when a visitor using it would change something every other
+# visitor sees (the importance editor writes `{cc}_composites.yaml` and the
+# `weight_change_log` table). Read-only pages do not, however unfinished.
+#
+# Valuations/Bubble Gauge and AI Capex Cycle were in this set until 2026-12-10
+# and are now public, on the owner's instruction. Neither was ever gated for a
+# licensing reason — `docs/ai_bubble_monitor_plan.md` §10.2 records that none of
+# the AI-capex sources carries a licensing constraint, and the page was held
+# back only until its caveat copy was settled, which §10.2 itself says to flip
+# once done. Valuations was held back by preference, not constraint.
+OPERATOR_ONLY_ROUTES = frozenset({"/weight-audit", "/weight-history"})
