@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import List, Optional
@@ -64,6 +65,78 @@ _SIGNAL_COLUMNS = [
     "provider", "source_tier", "vintage_available", "linkage", "source",
     "ingested_at",
 ]
+
+
+def _drain(conn: duckdb.DuckDBPyConnection) -> None:
+    """Discard any unfinished result stream sitting on the connection.
+
+    `conn.execute()` returns the connection itself, so a caller that fetches
+    only PART of a result — `fetchone()`, `fetchmany()` — leaves that result's
+    stream open. DuckDB 2.0 made `register()` and `unregister()` refuse to run
+    while one is open (`ResourceInUseException`), which is why every pipeline
+    run died at Pass 1 on 2.0.1: `delete_future_signals()` counted with
+    `fetchone()` and `upsert_signals()` registered its staging frame straight
+    after. Nothing else is affected — DDL, DML, COMMIT/ROLLBACK and a fully
+    drained `fetchall()` all leave the connection clean, and a plain
+    `execute()` just replaces the pending stream. In particular the
+    `ALTER TABLE … ADD COLUMN IF NOT EXISTS` migrations in `init_schema()` are
+    harmless, which is where this was first suspected to live.
+
+    `abort()` throws the stream away without touching an open transaction. It
+    does not exist before 2.0, where a dangling stream blocks nothing at all,
+    so on 1.x this is a no-op and the floor stays at 1.5.0.
+
+    Store code never leaves a partial fetch of its own — `_scalar()` exists so
+    that it cannot — but these connections are shared with the dashboard and
+    the scripts, and a write must not depend on what a reader did first.
+
+    Throwing a stream away is safe here because nothing in this codebase
+    streams a result lazily across a write: every reader materialises with
+    `.fetchall()` or `.df()` before it iterates, and no `upsert_*` is called
+    from inside a fetch loop (checked 2026-12-10). A stream still open when a
+    write begins is therefore one its reader has abandoned. If that ever stops
+    being true, the lazy reader needs its own connection via `conn.cursor()`,
+    not a weaker guard here.
+    """
+    abort = getattr(conn, "abort", None)
+    if abort is not None:
+        abort()
+
+
+def _scalar(
+    conn: duckdb.DuckDBPyConnection, sql: str, params: list | None = None,
+):
+    """First column of the first row, fetched to exhaustion; None if no rows.
+
+    Always prefer this to `.fetchone()[0]`: a partial fetch leaves a result
+    stream open on the connection and breaks the next `register()` (see
+    `_drain`). On a one-row aggregate `fetchall()` costs nothing and closes it.
+    """
+    rows = conn.execute(sql, params or []).fetchall()
+    return rows[0][0] if rows else None
+
+
+@contextmanager
+def _staged(conn: duckdb.DuckDBPyConnection, name: str, df: pd.DataFrame):
+    """Register `df` as view `name`, run the body in one transaction, clean up.
+
+    The shared body of every upsert in this module: the staging view, the
+    BEGIN/COMMIT/ROLLBACK, and an unregister that runs even when the body
+    raised. Both the register and the unregister are drained first, because
+    DuckDB 2.0 blocks either one while an unfinished result is open.
+    """
+    _drain(conn)
+    conn.register(name, df)
+    try:
+        conn.execute("BEGIN TRANSACTION")
+        yield
+        conn.execute("COMMIT")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    finally:
+        _drain(conn)
+        conn.unregister(name)
 
 
 def get_connection(db_path: Path = DB_PATH) -> duckdb.DuckDBPyConnection:
@@ -208,9 +281,7 @@ def init_schema(conn: duckdb.DuckDBPyConnection) -> None:
 
 def delete_future_signals(conn: duckdb.DuckDBPyConnection) -> int:
     """Remove forecast-like rows that violate the observation-date contract."""
-    count = conn.execute(
-        "SELECT COUNT(*) FROM signals WHERE as_of > CURRENT_DATE"
-    ).fetchone()[0]
+    count = _scalar(conn, "SELECT COUNT(*) FROM signals WHERE as_of > CURRENT_DATE") or 0
     if count:
         conn.execute("DELETE FROM signals WHERE as_of > CURRENT_DATE")
     return count
@@ -296,17 +367,8 @@ def upsert_signals(conn: duckdb.DuckDBPyConnection, signals: List[Signal]) -> in
         rows.append(row)
 
     df = pd.DataFrame(rows)
-    conn.register("_staging", df)
-
-    try:
-        conn.execute("BEGIN TRANSACTION")
+    with _staged(conn, "_staging", df):
         _upsert_in_place(conn, "signals", "_staging", _SIGNAL_COLUMNS, ["id", "as_of"])
-        conn.execute("COMMIT")
-    except Exception:
-        conn.execute("ROLLBACK")
-        raise
-    finally:
-        conn.unregister("_staging")
 
     return len(df)
 
@@ -433,19 +495,11 @@ def upsert_composites(conn: duckdb.DuckDBPyConnection, snapshots: list) -> int:
         return 0
 
     df = pd.DataFrame(rows)
-    conn.register("_composite_staging", df)
-    try:
-        conn.execute("BEGIN TRANSACTION")
+    with _staged(conn, "_composite_staging", df):
         conn.execute("DELETE FROM composites WHERE as_of > CURRENT_DATE")
         _delete_stale_bucket_rows(conn, "composites", "_composite_staging", "month")
         _upsert_in_place(conn, "composites", "_composite_staging",
                          _COMPOSITE_COLUMNS, ["country", "as_of"])
-        conn.execute("COMMIT")
-    except Exception:
-        conn.execute("ROLLBACK")
-        raise
-    finally:
-        conn.unregister("_composite_staging")
 
     return len(df)
 
@@ -482,9 +536,7 @@ def update_rolling_composites(
         return 0
 
     df = pd.DataFrame(rows)
-    conn.register("_rolling_staging", df)
-    try:
-        conn.execute("BEGIN TRANSACTION")
+    with _staged(conn, "_rolling_staging", df):
         conn.execute(f"""
             UPDATE composites
             SET
@@ -495,12 +547,6 @@ def update_rolling_composites(
             WHERE composites.country = s.country
               AND DATE_TRUNC('month', composites.as_of) = DATE_TRUNC('month', s.as_of::DATE)
         """)
-        conn.execute("COMMIT")
-    except Exception:
-        conn.execute("ROLLBACK")
-        raise
-    finally:
-        conn.unregister("_rolling_staging")
 
     return len(df)
 
@@ -532,9 +578,7 @@ def update_inflation_rolling(
         return 0
 
     df = pd.DataFrame(rows)
-    conn.register("_infl_rolling_staging", df)
-    try:
-        conn.execute("BEGIN TRANSACTION")
+    with _staged(conn, "_infl_rolling_staging", df):
         conn.execute(f"""
             UPDATE composites
             SET inflation_score_{force_suffix} = s.inflation_score_{force_suffix}
@@ -542,12 +586,6 @@ def update_inflation_rolling(
             WHERE composites.country = s.country
               AND DATE_TRUNC('month', composites.as_of) = DATE_TRUNC('month', s.as_of::DATE)
         """)
-        conn.execute("COMMIT")
-    except Exception:
-        conn.execute("ROLLBACK")
-        raise
-    finally:
-        conn.unregister("_infl_rolling_staging")
 
     return len(df)
 
@@ -643,17 +681,9 @@ def upsert_composites_pit(
     if out.empty:
         return 0
 
-    conn.register("_composites_pit_staging", out)
-    try:
-        conn.execute("BEGIN TRANSACTION")
+    with _staged(conn, "_composites_pit_staging", out):
         _upsert_in_place(conn, "composites_pit", "_composites_pit_staging",
                          _COMPOSITES_PIT_COLUMNS, ["country", "as_of"])
-        conn.execute("COMMIT")
-    except Exception:
-        conn.execute("ROLLBACK")
-        raise
-    finally:
-        conn.unregister("_composites_pit_staging")
     return len(out)
 
 
@@ -757,19 +787,11 @@ def upsert_debt_stress(conn: duckdb.DuckDBPyConnection, snapshots: list) -> int:
         return 0
 
     df = pd.DataFrame(rows)
-    conn.register("_debt_stress_staging", df)
-    try:
-        conn.execute("BEGIN TRANSACTION")
+    with _staged(conn, "_debt_stress_staging", df):
         conn.execute("DELETE FROM debt_stress_snapshots WHERE as_of > CURRENT_DATE")
         _delete_stale_bucket_rows(conn, "debt_stress_snapshots", "_debt_stress_staging", "quarter")
         _upsert_in_place(conn, "debt_stress_snapshots", "_debt_stress_staging",
                          _DEBT_STRESS_COLUMNS, ["country", "as_of"])
-        conn.execute("COMMIT")
-    except Exception:
-        conn.execute("ROLLBACK")
-        raise
-    finally:
-        conn.unregister("_debt_stress_staging")
 
     return len(df)
 
@@ -865,18 +887,10 @@ def upsert_debt_cycle_stage(conn: duckdb.DuckDBPyConnection, snapshots: list) ->
         return 0
 
     df = pd.DataFrame(rows)
-    conn.register("_stage_staging", df)
-    try:
-        conn.execute("BEGIN TRANSACTION")
+    with _staged(conn, "_stage_staging", df):
         _delete_stale_bucket_rows(conn, "debt_cycle_stage_snapshots", "_stage_staging", "quarter")
         _upsert_in_place(conn, "debt_cycle_stage_snapshots", "_stage_staging",
                          _DEBT_CYCLE_STAGE_COLUMNS, ["country", "as_of"])
-        conn.execute("COMMIT")
-    except Exception:
-        conn.execute("ROLLBACK")
-        raise
-    finally:
-        conn.unregister("_stage_staging")
 
     return len(df)
 
@@ -949,18 +963,10 @@ def upsert_validator_verdicts(conn: duckdb.DuckDBPyConnection, verdicts: list) -
         rows.append(row)
 
     df = pd.DataFrame(rows)
-    conn.register("_validator_staging", df)
-    try:
-        conn.execute("BEGIN TRANSACTION")
+    with _staged(conn, "_validator_staging", df):
         _upsert_in_place(conn, "validator_verdicts", "_validator_staging",
                          _VALIDATOR_VERDICTS_COLUMNS,
                          ["country", "as_of", "axis", "validator_key"])
-        conn.execute("COMMIT")
-    except Exception:
-        conn.execute("ROLLBACK")
-        raise
-    finally:
-        conn.unregister("_validator_staging")
 
     return len(df)
 
@@ -995,8 +1001,7 @@ def log_weight_changes(
         return 0
 
     # Determine next log_id
-    result = conn.execute("SELECT COALESCE(MAX(log_id), 0) FROM weight_change_log").fetchone()
-    next_id = (result[0] if result else 0) + 1
+    next_id = (_scalar(conn, "SELECT COALESCE(MAX(log_id), 0) FROM weight_change_log") or 0) + 1
 
     now = datetime.now(timezone.utc)
     rows = []

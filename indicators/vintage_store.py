@@ -143,9 +143,15 @@ def capture_raw_cache(
                 SELECT series_key, obs_date, value FROM _incoming
             """)
             con.unregister("_incoming")
-        stats["new_rows"] = con.execute(
+        # fetchall, not fetchone: a partial fetch leaves an unfinished result
+        # on the connection, which DuckDB 2.0 refuses to register() over — and
+        # this function registers `_incoming` once per cache file. Harmless
+        # where it stands today (the loop is already done), but the rule has to
+        # hold here or the next edit reintroduces the Pass-1 failure.
+        _rows = con.execute(
             "SELECT count(*) FROM raw_observations WHERE vintage_date = ?",
-            [vintage_date]).fetchone()[0]
+            [vintage_date]).fetchall()
+        stats["new_rows"] = _rows[0][0] if _rows else 0
     finally:
         con.close()
     return stats

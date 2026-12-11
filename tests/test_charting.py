@@ -1890,12 +1890,20 @@ def test_align_as_of_makes_mixed_precision_frames_mergeable():
         "as_of": pd.to_datetime(["2020-01-01", "2020-03-01"]).astype("datetime64[us]"),
         "stress_score": [1.0, 2.0],
     })
-    with pytest.raises(pd.errors.MergeError):
-        pd.merge_asof(ns, us, on="as_of", direction="backward")
+    # pandas < 3 refuses this merge outright (MergeError: incompatible merge keys),
+    # which is the 500 that blanked the chart. pandas 3 reconciles the precisions
+    # itself, so the raise is version-specific and is only asserted where it applies
+    # — align_as_of's own contract is the same either way and is asserted below.
+    if int(pd.__version__.split(".")[0]) < 3:
+        with pytest.raises(pd.errors.MergeError):
+            pd.merge_asof(ns, us, on="as_of", direction="backward")
     merged = pd.merge_asof(align_as_of(ns), align_as_of(us),
                            on="as_of", direction="backward")
     assert len(merged) == 4
     assert merged["stress_score"].notna().all()
+    # Both sides come out on one precision — the point of the helper, and the thing
+    # that must hold whatever pandas does with mismatched keys.
+    assert align_as_of(ns)["as_of"].dtype == align_as_of(us)["as_of"].dtype
 
 
 @pytest.mark.integration

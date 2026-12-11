@@ -3,18 +3,24 @@ from datetime import date
 from pathlib import Path
 
 import duckdb
+import pandas as pd
 import pytest
 
 from indicators.models import (
     CompositeSnapshot, DebtCycleStageSnapshot, DebtStressSnapshot, Signal, ValidatorVerdict,
 )
 from store.store import (
+    _drain as drain,
     delete_future_signals,
     get_connection,
     init_schema,
+    log_weight_changes,
     query_latest,
     query_series,
+    update_inflation_rolling,
+    update_rolling_composites,
     upsert_composites,
+    upsert_composites_pit,
     upsert_debt_cycle_stage,
     upsert_debt_stress,
     upsert_signals,
@@ -306,3 +312,120 @@ class TestUpsertRejectsDuplicateKeysInBatch:
         # Guard against a false positive: rows with different keys must upsert normally.
         upsert_signals(conn, [_signal(as_of=date(2024, 1, 1)), _signal(as_of=date(2024, 2, 1))])
         assert conn.execute("SELECT COUNT(*) FROM signals").fetchone()[0] == 2
+
+
+# ── DuckDB 2.0 pending-result regression ─────────────────────────────────────────────
+# `conn.execute()` returns the connection, so fetching only PART of a result (fetchone,
+# fetchmany) leaves that result's stream open. DuckDB 2.0 made register()/unregister()
+# refuse to run while one is — so every pipeline run died at Pass 1 on 2.0.1, because
+# delete_future_signals() counts with fetchone() and upsert_signals() registers its
+# staging frame straight after. The suite never caught it: nothing left a partial fetch
+# before a write. These tests leave one deliberately, which is the only way this class
+# of bug is visible from a test rather than from a production run.
+
+def _leave_pending_result(conn) -> None:
+    """Leave an unfinished result stream on the connection, as a partial fetch does."""
+    conn.execute("SELECT * FROM signals UNION ALL SELECT * FROM signals").fetchone()
+
+
+def _pending_results_block_register(conn) -> bool:
+    """True on the DuckDB versions where this bug can bite (2.0+)."""
+    _leave_pending_result(conn)
+    try:
+        conn.register("_probe", pd.DataFrame({"a": [1]}))
+        conn.unregister("_probe")
+        return False
+    except duckdb.Error:
+        return True
+    finally:
+        drain(conn)
+
+
+class TestPendingResultDoesNotBreakWrites:
+    def test_the_guard_is_testing_something_on_this_duckdb(self, conn):
+        """Records which DuckDB this run exercised — the tests below are only a real
+        test of the fix on 2.0+, and silently vacuous on 1.x."""
+        upsert_signals(conn, [_signal()])
+        blocks = _pending_results_block_register(conn)
+        assert blocks is (int(duckdb.__version__.split(".")[0]) >= 2)
+
+    def test_upsert_signals_after_partial_fetch(self, conn):
+        upsert_signals(conn, [_signal(as_of=date(2024, 1, 1))])
+        _leave_pending_result(conn)
+        assert upsert_signals(conn, [_signal(as_of=date(2024, 2, 1))]) == 1
+        assert query_series(conn, "us.growth.payrolls").shape[0] == 2
+
+    def test_delete_future_signals_leaves_no_pending_result_when_none_found(self, conn):
+        """The actual Pass-1 sequence, and the case that bit production: with NO future
+        rows the function counts and returns, so nothing drains the count's stream and
+        the next register() dies. With a future row the follow-up DELETE replaced the
+        stream by luck — which is why the same code looked fine whenever the DB happened
+        to hold a forecast-dated row."""
+        upsert_signals(conn, [_signal(as_of=date(2024, 1, 1))])
+        assert delete_future_signals(conn) == 0
+        assert upsert_signals(conn, [_signal(as_of=date(2024, 2, 1))]) == 1
+
+    def test_delete_future_signals_leaves_no_pending_result_when_rows_found(self, conn):
+        upsert_signals(conn, [_signal(as_of=date(2024, 1, 1)),
+                              _signal(as_of=date(2099, 1, 1))])
+        assert delete_future_signals(conn) == 1
+        assert upsert_signals(conn, [_signal(as_of=date(2024, 2, 1))]) == 1
+
+    def test_every_upsert_survives_a_pending_result(self, conn):
+        """All five upserts and both rolling updates go through one connection."""
+        qs = [date(2020, 3, 31), date(2020, 6, 30)]
+        writes = [
+            lambda: upsert_signals(conn, [_signal(as_of=date(2020, 1, 1))]),
+            lambda: upsert_composites(
+                conn, [CompositeSnapshot(country="US", as_of=date(2020, 1, 31),
+                                         growth_score=0.4)]),
+            lambda: upsert_composites_pit(
+                conn, "US", pd.DataFrame({"growth_score": [0.2, 0.3]},
+                                         index=pd.to_datetime(["2020-01-31", "2020-02-29"]))),
+            lambda: upsert_debt_stress(
+                conn, [DebtStressSnapshot(country="US", as_of=q, stress_score=0.1)
+                       for q in qs]),
+            lambda: upsert_debt_cycle_stage(
+                conn, [DebtCycleStageSnapshot(country="US", as_of=q, stage="reflation")
+                       for q in qs]),
+            lambda: upsert_validator_verdicts(
+                conn, [ValidatorVerdict(country="US", as_of=date(2026, 1, 1), axis="growth",
+                                        validator_key="cfnai_ma3", verdict="AGREE")]),
+            lambda: update_rolling_composites(
+                conn, [CompositeSnapshot(country="US", as_of=date(2020, 1, 31),
+                                         growth_score=0.4, inflation_score=0.1,
+                                         disequilibrium_score=0.2)], "48m", "12m"),
+            lambda: update_inflation_rolling(
+                conn, [CompositeSnapshot(country="US", as_of=date(2020, 1, 31),
+                                         inflation_score=0.1)], "90m"),
+            lambda: log_weight_changes(
+                conn, [{"country": "US", "signal_id": "us.growth.payrolls",
+                        "basket": "growth", "old_importance": 0.5,
+                        "new_importance": 0.7}]),
+        ]
+        for write in writes:
+            upsert_signals(conn, [_signal()])        # give the probe rows to stream
+            _leave_pending_result(conn)
+            assert write() >= 0
+
+    def test_staging_view_is_cleaned_up_after_a_failed_write(self, conn):
+        """A refused batch must still unregister, so the next write can register again —
+        the unregister is drained for the same reason the register is."""
+        dupes = [_signal(as_of=date(2024, 1, 1)), _signal(as_of=date(2024, 1, 1))]
+        with pytest.raises(ValueError, match="duplicate-key"):
+            upsert_signals(conn, dupes)
+        assert upsert_signals(conn, [_signal(as_of=date(2024, 3, 1))]) == 1
+        assert query_series(conn, "us.growth.payrolls").shape[0] == 1
+
+    def test_store_never_leaves_a_partial_fetch(self):
+        """Source guard. A `.fetchone()` in the store layer is the bug itself: use
+        `_scalar()`, which fetches to exhaustion. Readers elsewhere open and close their
+        own connection, so the rule is enforced here, where writes register frames."""
+        import ast
+        tree = ast.parse((Path(__file__).resolve().parents[1] / "store" / "store.py").read_text())
+        partial = [
+            node.func.attr for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+            and node.func.attr in ("fetchone", "fetchmany")
+        ]
+        assert partial == [], f"store.py leaves a partial fetch: {partial}"
