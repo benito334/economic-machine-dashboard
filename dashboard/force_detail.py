@@ -49,6 +49,24 @@ from indicators.composites import load_composites_config
 
 _FORCES = ["growth", "inflation", "rate", "credit", "volatility", "productivity"]
 
+# What the force page's ±threshold band actually IS, per force. Growth's ±gz
+# band is the Growth chip's own gate, so "regime threshold" is literally true
+# there. Inflation's ±iz band is NOT: since 2026-10-08 (Ray Ruling 1) the
+# Inflation chip is gated on distance from the central bank's target in
+# PERCENTAGE POINTS, and `iz` survives only as a relative-Z reference band —
+# useful ("is inflation high for this country by its own history?"), but not
+# the thing that decides the chip. Calling it "regime threshold" on a page a
+# newcomer may now reach from the public banner teaches the retired rule, so
+# each force names its band for what it is.
+_BAND_LABEL = {
+    "growth":    "Threshold",
+    "inflation": "Relative-Z band",
+}
+_BAND_NOUN = {
+    "growth":    "regime threshold",
+    "inflation": "relative-Z reference band",
+}
+
 _FORCE_CFG: dict[str, dict] = {
     "growth":    {"label": "Growth",       "color": _GROWTH_COLOR,     "score_col": "growth_score",    "mom_col": "growth_breadth",    "thresh_key": "gz", "is_composite": True},
     "inflation": {"label": "Inflation",    "color": _INFLATION_COLOR,  "score_col": "inflation_score", "mom_col": "inflation_breadth", "thresh_key": "iz", "is_composite": True},
@@ -187,6 +205,8 @@ def _build_banner(
     lookback_label: str,
     divergence: Optional[dict] = None,
     base_thresholds: Optional[dict] = None,
+    gap_pp: Optional[float] = None,
+    tolerance_pp: Optional[float] = None,
 ) -> html.Div:
     """`thresholds` must be the thresholds ACTUALLY IN FORCE for the row the
     banner describes (see `charting._resolve_row_thresholds`), not the raw
@@ -207,6 +227,18 @@ def _build_banner(
     else:
         thresh_str, thresh_sub, thresh_title = "N/A", None, None
 
+    # The Inflation chip is NOT gated on this band (see _BAND_LABEL), so say so
+    # in the tooltip even when there is no dynamic/base split to explain.
+    if force == "inflation":
+        _not_the_gate = (
+            "This is a relative-Z reference band: how high inflation is for "
+            "this country by its own history. It does NOT set the Inflation "
+            "chip — that is gated on distance from the central bank's target "
+            "in percentage points (see the Target gap cell)."
+        )
+        thresh_title = (f"{thresh_title}  {_not_the_gate}"
+                        if thresh_title else _not_the_gate)
+
     title = html.Div(
         fc["label"].upper() + " FORCE",
         style={
@@ -216,16 +248,51 @@ def _build_banner(
         },
     )
 
+    chip_list = [
+        _chip("Force Z",      z_str,                       z_color),
+        _chip("Breadth",      mom_str,                     mom_color),
+        _chip("Active",       f"{n_active}/{n_total}",     "var(--font-color)"),
+        _chip("In Agreement", f"{n_agreement}/{n_active}" if n_active else "—", "var(--font-color)"),
+        _chip(_BAND_LABEL.get(force, "Threshold"), thresh_str, "#E8A317",
+              sub=thresh_sub, title=thresh_title),
+    ]
+
+    # The cell that DOES decide the Inflation chip. Added 2026-12-12: the page
+    # used to show only the relative-Z band and call it the regime threshold,
+    # so a reader had no way to see the number the chip is actually gated on.
+    # Relabelling alone would have left the page silent about it.
+    if force == "inflation":
+        tol = float(tolerance_pp) if tolerance_pp is not None else None
+        if gap_pp is None or (isinstance(gap_pp, float) and math.isnan(gap_pp)):
+            gap_str, gap_color = "—", "var(--muted-color)"
+            gap_title = ("No usable inflation read for this month, so the "
+                         "anchored gap cannot be computed — the chip reads "
+                         "Transition, which is the honest answer.")
+        else:
+            gap_str = f"{gap_pp:+.2f}pp"
+            decisive = tol is not None and abs(gap_pp) > tol
+            gap_color = ("#E8A317" if decisive and gap_pp > 0
+                         else _INFLATION_COLOR if decisive
+                         else "var(--font-color)")
+            gap_title = (
+                f"Inflation minus the central bank's target, in percentage "
+                f"points. THIS is the Inflation chip's gate: beyond "
+                f"±{tol:.2f}pp for 2 consecutive months reads Inflation or "
+                f"Disinflation, inside it reads Transition (Ray Ruling 1, "
+                f"2026-10-08)."
+                if tol is not None else
+                "Inflation minus the central bank's target, in percentage points."
+            )
+        chip_list.append(
+            _chip("Target gap", gap_str, gap_color,
+                  sub=(f"(±{tol:.2f}pp gate)" if tol is not None else None),
+                  title=gap_title)
+        )
+
+    chip_list.append(_chip("Lookback", lookback_label, "var(--muted-color)"))
+
     chips = html.Div(
-        [
-            _chip("Force Z",      z_str,                       z_color),
-            _chip("Breadth",      mom_str,                     mom_color),
-            _chip("Active",       f"{n_active}/{n_total}",     "var(--font-color)"),
-            _chip("In Agreement", f"{n_agreement}/{n_active}" if n_active else "—", "var(--font-color)"),
-            _chip("Threshold",    thresh_str,                  "#E8A317",
-                  sub=thresh_sub, title=thresh_title),
-            _chip("Lookback",     lookback_label,              "var(--muted-color)"),
-        ],
+        chip_list,
         style={"display": "flex", "gap": "8px", "flexWrap": "wrap"},
     )
 
@@ -322,11 +389,24 @@ def _build_force_cards(
                 thresholds, base_thresholds, thresh_key)
             hline,  hline_txt  = tv,  f"+{tv:.2f}"
             hline2, hline2_txt = -tv, f"-{tv:.2f}"
+            noun = _BAND_NOUN.get(force, "regime threshold")
             band_note = (
-                f" Dashed lines = {tv_str} dynamic regime threshold "
+                f" Dashed lines = {tv_str} dynamic {noun} "
                 f"(slider base {tv_sub[1:-1]})."
-                if tv_sub else f" Dashed lines = {tv_str} regime threshold."
+                if tv_sub else f" Dashed lines = {tv_str} {noun}."
             )
+            # Say what the band is NOT, on the one page where the band and the
+            # chip gate are different quantities and cannot be drawn on the
+            # same axis: the gate is in percentage points from target, this
+            # chart's y-axis is in standard deviations.
+            if force == "inflation":
+                band_note += (
+                    " They are not the Inflation chip's gate — that is "
+                    "distance from the central bank's target in percentage "
+                    "points, which cannot be drawn on a Z-score axis; see the "
+                    "Target gap cell above and the anchored read on "
+                    "Regime History."
+                )
 
         df2 = label2 = None
         color2 = _GROWTH_COLOR
@@ -674,7 +754,21 @@ def register_callbacks(app, force: str) -> None:  # noqa: C901
             # value, not the slider base.
             divergence = _productivity_divergence(comp_z, growth_z, float(thr(thresholds, "gz")))
 
+        # The anchored inflation read, for the banner's Target gap cell — the
+        # number the Inflation chip is actually gated on. Only computed for the
+        # inflation page; it is a per-country DB read and no other force uses it.
+        gap_pp = tol_pp = None
+        if force == "inflation" and not comp_hist.empty:
+            try:
+                from dashboard.charting import gap_at, _inflation_tolerance_pp
+                from indicators.inflation_anchor import gap_series
+                gap_pp, _ = gap_at(gap_series(country), comp_hist["as_of"].iloc[-1])
+                tol_pp = _inflation_tolerance_pp()
+            except Exception:  # pragma: no cover - the cell degrades to "—"
+                gap_pp = tol_pp = None
+
         banner = _build_banner(force, comp_z, momentum, n_active, n_total,
                                n_agree, thresholds, lookback_label, divergence,
-                               base_thresholds=base_thresholds)
+                               base_thresholds=base_thresholds,
+                               gap_pp=gap_pp, tolerance_pp=tol_pp)
         return banner, table_section, chart_cards

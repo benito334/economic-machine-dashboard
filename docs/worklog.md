@@ -4,6 +4,191 @@ Log entries are newest-first. Each entry: date, what was done, what is next, any
 
 ---
 
+## 2026-12-12 — `/signals/inflation` band relabelled; a second gate-as-reading bug found next door
+
+Follow-on to the 2026-12-10 documentation audit, on the owner's instruction: fix
+finding **C2**, which that audit had deferred as a design call.
+
+**The problem.** The inflation force page drew ±`iz` dashed bands on the composite
+chart and labelled them "regime threshold" in both the banner cell and the chart
+caption. Since 2026-10-08 that band gates nothing. The Inflation chip turns on
+|inflation − target| in percentage points; `iz` survives only as a relative-Z
+reference band. A newcomer arriving from the public banner and reading
+"±0.21 regime threshold" would take it for the chip rule.
+
+**The design question resolved itself once stated plainly.** The audit had flagged
+"show the ±`iz` band, the ±0.5pp gap band, or both?" as needing an owner decision.
+It does not: the gate is in percentage points and that chart's y-axis is in standard
+deviations, so the gap band **cannot be drawn there at all**. The answer is both, in
+the forms each can take — the relative band stays on the chart under its own name,
+and the gap appears as a number.
+
+**Shipped.**
+
+- `_BAND_LABEL` / `_BAND_NOUN` in `dashboard/force_detail.py`: inflation's band is
+  now "Relative-Z band" / "relative-Z reference band", with a tooltip saying it does
+  not set the chip. **Growth's ±`gz` band keeps the name "regime threshold"** —
+  there it literally is the chip's gate, and relabelling it would be the opposite
+  error. The asymmetry is the point.
+- New **Target gap** banner cell on the inflation page: the live gap in pp with the
+  ±0.5pp gate beside it, coloured when decisive, degrading to "—" with an honest
+  tooltip when the anchor has no usable read that month. Relabelling alone would
+  have left the page silent about the number the chip actually turns on.
+- The chart caption now says the dashed lines are *not* the gate and why it cannot
+  be drawn on a σ axis.
+- Methodology §8's `iz` row and a §15 entry (both copies).
+
+**The fix demonstrated its own value on screen.** US, Dec 2026: Force Z **−0.080**,
+inside the ±0.15 relative band — on the old page, "nothing happening". Target gap
+**+1.73pp** against a ±0.50pp gate — decisively Inflation. The page had been showing
+the number that says nothing and hiding the number that decides.
+
+**A second instance found while verifying, and fixed (C5).** Regime History's header
+readout renders every threshold through one `_chip` helper, which printed them
+**signed**: `I·GAP(PP) +0.50` beside `G·Z +0.41`. Both are gate HALF-WIDTHS, but the
+signed form makes the inflation one read as a live gap of half a point — while
+Luxembourg's actual gap that month was **+2.87pp**. Same defect as C2 (a gate
+presented as a reading), one page over. Now `G·Z ±0.41 (±0.50) · I·GAP GATE ±0.50 ·
+G·Δ ±0.040`. Three tests in `test_charting.py` rewritten for the new format, not
+deleted.
+
+**Verified.** Browser-checked on `/signals/inflation` and `/regime-history` for the
+**United States and Luxembourg**; the anchored gap resolves for all 14 countries
+(US +1.73, LU +2.87, CN −3.00, IN −2.00 …), so the "—" path is the genuine
+no-fresh-read case rather than a country that was never wired up.
+
+**Next.** Nothing queued from this. The audit's remaining follow-ups (§5 of
+`docs/doc_audit_2026-12-10.md`) are the `prevent_initial_call` grep suggested by C4
+and §11's hardcoded signal counts.
+
+---
+
+## 2026-12-10 — Documentation audit: /guide and /methodology brought current
+
+The dashboard is public now, the root lands on Relative Cycles, and the banner on
+every page says *"New here? Start with the User Guide →"*. Those two pages stopped
+being the owner's own notes and became the front door for people who have never
+seen the system. They had not been fully revised since the two chips changed
+underneath them.
+
+**Method: evidence first.** Nothing was rewritten until the drift had been
+measured. Every claim on both pages was checked against the CODE — `_classify_regime`
+and `_DEFAULT_THRESHOLDS` in `dashboard/charting.py`, `indicators/composites.py`,
+`indicators/inflation_anchor.py`, `indicators/methodology_version.py`,
+`config/inflation_anchor.yaml`, `indicators/panel.py` — not against other docs.
+The findings list is **`docs/doc_audit_2026-12-10.md`**: 22 verified ground-truth
+facts, then 17 findings on /guide, 23 on /methodology, 3 on code, each with what
+the page said, what is actually true, and the source.
+
+**The size of the drift: 40 wrong statements across the two pages.** The worst was
+the same one in both places — both still described the Inflation chip as a dual
+`Z + momentum` condition, two months after it was re-anchored to the central bank's
+target and the `im` gate was deleted. On /guide that wrong rule was in a **trap
+callout**, the highest-salience box on the page. CLAUDE.md records this exact
+glossary bug being caught once before; it had regressed in the other direction.
+
+**What else was simply wrong, not just stale:**
+
+- **§8's stored-quadrant table had Expansion and Inflationary Boom swapped**
+  against `_QUADRANT_LABELS`, in both copies of the table.
+- **§8's dynamic-threshold paragraph said "ON by default since 2026-07-09" and
+  "Off by default — unless a user opts in" inside one paragraph**, and the
+  rendered prose below it repeated "off by default". Dynamic has been ON since
+  July. Also a previously-caught bug.
+- **The confidence FORMULA rendered on screen was the retired one.** §7 and §8
+  pull it from `build_formula_catalog()` in `indicators/composites.py`, whose
+  entry still carried the quadrant-agreement equation and description. So the
+  page displayed LaTeX for a metric the pipeline stopped computing on
+  2026-10-07. Fixed in the catalog — a string change, no computation touched,
+  called out rather than folded silently into a docs commit.
+- **The guide's teaching diagram was on different axes from the page it
+  teaches.** `_fig_seasons` plotted "Inflation Z" with ±`iz` lines; the live
+  Regime Map plots distance from target in percentage points. Now matches, and
+  is fed the live gap.
+- **§11's copy text had said "Japan is next" since June**, listing three live
+  countries out of fourteen. And its rendered table listed Brazil as live in one
+  row and `🔄 Next` two rows later.
+- **§14 listed FEDTARMD as a resolved data feed "not yet wired"** when it was
+  *rejected* — a future-dated forecast snapshot is not an observation. What
+  shipped instead was `policy.rate_expectations`, closed at CONTEXT 0.45 by G3.
+
+**The most important fix is an absence.** Neither page said anywhere that a
+regime→asset-return relationship cannot be demonstrated at conventional
+significance on this data. On a page that teaches people to read a chip and then
+discusses "when a chip flips", that omission is the one that can cost somebody
+money. Both pages now carry it as a finding rather than a disclaimer, with the
+pooling arithmetic in plain language: bond returns across the panel co-move at
+ρ̄ +0.42, so 11 countries are worth 2.1 and 4,191 country-months are worth ~800,
+which takes t from −2.83/−4.11 to −1.24/−1.80. New **guide Lesson 11** and new
+**Methodology §19**, which also carry state-vs-environment, `composites` vs
+`composites_pit`, the flexible-price/leading-index caveat with its country list,
+and the US-only vintage limit.
+
+Also added: **guide Lesson 12**, a map of the pages the banner now sends people
+to that no lesson mentioned — Valuations & Bubbles, AI Capex Cycle (stated as
+Phase 1 of 4, Tier-1 triggers, no stage classifier), Debt Cycle Monitor, Regime
+Validator. And an amber note under the guide header telling a returning reader
+that two rules changed in October, rather than letting them discover it by
+contradiction.
+
+**Section 15 is current again** — six new entries (the 2026-10-06 page
+consolidation, the `*_momentum` → `*_breadth` rename, the impulse/persistence
+taxonomy and its leading-index consequence, `signals.surprise` plus the SPF
+index-base bug, the statistical bound, and this audit), each naming the sections
+it affects. §5 is re-titled "Momentum & Breadth" with the boundary stated, since
+a section that presents breadth as a momentum metric is the conflation the rename
+existed to end.
+
+**A teaching example worth keeping.** US, 2026-12-10: growth Z +0.505 against an
+effective gate of 0.279 → Growth. Inflation Z −0.020 — *below* its own recent
+normal — but +1.26pp above the Fed's 2% target → **Inflation**. Under the retired
+rule that month read Transition. One live row that shows exactly why the anchor
+replaced the relative Z; it is now in Lesson 3.
+
+**Confirmed fixed, no action: the force-page threshold bug.** CLAUDE.md carried
+it as open — "the Signals force pages show the BASE threshold (±0.50) while the
+classifier uses the dynamic value". `force_detail._threshold_text()` resolves the
+effective value and shows the base in parentheses, and the one remaining use of
+the base (`force_detail.py:631`) is deliberate and commented: it colours
+individual basket signals' own Z-scores, where dynamic scaling is undefined
+because the scaling is defined on the composite. Struck from CLAUDE.md's open
+list so the next session does not re-investigate it.
+
+**A bug found by verifying, fixed in its own commit.** Opening `/guide` by URL
+to check the rendering landed on Relative Cycles instead — and so did
+`/methodology`, and so does every other path, reproduced against the live
+container on `main`. `page-trigger` is a `dcc.Store` declared with initial data
+`{"page": "/"}`, and the root-normalising clientside callback added with the
+landing-page change (`523c0d3`) sets no `prevent_initial_call`, so on every full
+page load it fired once against that initial value, saw `"/"`, and rewrote the
+URL. In-app navigation was unaffected, which is why nobody noticed: the sidebar
+and the guide's own links are `dcc.Link`. Only a bookmarked, shared or typed URL
+hits it — which, on a public site whose banner sends people to `/guide`, is the
+one case that matters. The callback now reads `window.location.pathname` as
+well, so the initial firing is a no-op anywhere but the root. Kept in a separate
+commit from the prose. Worth a wider look: any `dcc.Store` with a meaningful
+initial value feeding a callback without `prevent_initial_call` can do this
+again.
+
+**Left undone, deliberately.** `/signals/inflation` still labels its ±`iz` bands
+"regime threshold". Since 2026-10-08 that is the secondary relative-Z band, not
+the chip gate, so a newcomer will misread it. The minimal fix is a relabel; the
+honest fix is probably to show the gap band instead, which is a design call for
+the owner, and `/signals/*` was outside this audit's two pages. Written up as
+finding C2 with that reasoning rather than changed.
+
+**Verification.** `render_guide` exercised for all 14 countries (a lesson that
+throws for Luxembourg is a broken page and the suite would not catch it);
+`methodology.get_layout()` built after every edit; both pages loaded in a
+browser on more than one country; all three Docker images rebuilt.
+
+**Next:** decide C2 above. §11's signal counts are now hardcoded and dated, so
+they will go stale again — they could be read from the DB the way the formula
+catalog is read from config, which was not done here because it would couple the
+Methodology page to the database.
+
+---
+
 ## 2026-10-09 (2) — A working agreement, a bug of my own, and PR #4 merged
 
 The owner said they were lost in the nuance and are not a specialist in these

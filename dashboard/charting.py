@@ -2393,10 +2393,21 @@ def route_page(pathname: str, search: str = "", session: str = None, tz: str = N
 # this rides on that instead. No loop: the redirect sets "/relative",
 # route_page re-fires and writes page-trigger {"page": "/relative"}, and this
 # then returns no_update.
+#
+# The `window.location.pathname` guard is load-bearing, and it is the fix for a
+# bug that broke EVERY deep link on the public site (found 2026-12-10 by trying
+# to open /guide by URL). `page-trigger` is a dcc.Store whose initial data is
+# `{"page": "/"}`, and this callback does not set prevent_initial_call — so on
+# every full page load it fired once against that initial value, saw "/", and
+# redirected, no matter which path the visitor had actually asked for. A
+# bookmarked or shared /guide landed on Relative Cycles. Reading the browser's
+# own location as well means the initial-value firing is a no-op everywhere
+# except an actual visit to the root, which is the only case this is for.
 app.clientside_callback(
     "function(trig){"
     "  var p = (trig && trig.page) || '';"
-    "  if (p === '/') { return '/relative'; }"
+    "  var here = (window.location && window.location.pathname) || '/';"
+    "  if (p === '/' && here === '/') { return '/relative'; }"
     "  return window.dash_clientside.no_update;"
     "}",
     Output("url", "pathname"),
@@ -4126,17 +4137,23 @@ def _threshold_display_chips(effective: "dict | None",
 
     def _chip(label: str, val: float, prec: int = 2,
               base_val: "float | None" = None) -> html.Span:
+        # Every number in this readout is a GATE HALF-WIDTH, not a reading, so
+        # it is rendered "±0.41", never "+0.41". Fixed 2026-12-12: the signed
+        # form made "I·GAP(PP) +0.50" look like a live gap of half a point when
+        # it is the 0.5pp tolerance — Luxembourg's actual gap that month was
+        # +2.87pp. Same defect as finding C2 of the 2026-12-10 audit (a gate
+        # presented as a reading), one page over, found while verifying it.
         parts = [
             html.Span(label, style={"color": "var(--muted-color)", "fontSize": "0.65rem",
                                     "textTransform": "uppercase", "letterSpacing": "0.05em",
                                     "marginRight": "3px"}),
-            html.Span(f"{val:+.{prec}f}" if prec > 1 else f"{val:.{prec}f}",
+            html.Span(f"±{val:.{prec}f}",
                       style={"color": "#E8A317", "fontFamily": "monospace", "fontSize": "0.75rem",
                              "fontWeight": "600"}),
         ]
         # Only worth the ink when the dynamic value actually moved off the base.
         if base_val is not None and abs(base_val - val) >= 0.005:
-            parts.append(html.Span(f"({base_val:.2f})",
+            parts.append(html.Span(f"(±{base_val:.2f})",
                                    style={"color": "var(--muted-color)", "fontSize": "0.62rem",
                                           "fontFamily": "monospace", "marginLeft": "3px",
                                           "opacity": "0.75"}))
@@ -4149,7 +4166,7 @@ def _threshold_display_chips(effective: "dict | None",
         _chip("G·Z", gz, 2, base_gz if dynamic else None), _dot(),
         # The inflation gate is an absolute distance from target and is NOT
         # volatility-scaled, so no dynamic base is shown beside it.
-        _chip("I·gap(pp)", _inflation_tolerance_pp(), 2), _dot(),
+        _chip("I·gap gate", _inflation_tolerance_pp(), 2), _dot(),
         # gm is untouched by the dynamic algorithm (step 6) — no base shown.
         # There is no I·Δ chip: the inflation leg is target-anchored as of
         # 2026-10-08 and no longer has a momentum gate to display.
