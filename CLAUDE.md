@@ -66,11 +66,41 @@ Full specification: [docs/project_plan.md](docs/project_plan.md)
 
 ---
 
+## Where this actually runs — the NAS instance is ON-DEMAND
+
+**The live system is the Oracle VM** (`dashboard.creovalabs.com`). It is fully
+independent at runtime: its own clone, its own `signals.duckdb` on its own boot
+volume, its own nightly import. **The NAS/local instance is normally DOWN**, and
+that is deliberate — left running, it duplicates the 03:00 America/Chicago
+import against the *same* `FRED_API_KEY`, which is one keyed quota with two
+concurrent consumers (verified 2026-12-12, the two runs finished eight seconds
+apart).
+
+Raise it only when you need it locally, and three things bite:
+
+- **`down`, never `stop`.** `restart: always` is stored on the CONTAINER, so a
+  merely stopped one keeps the policy and the daemon starts it again at the next
+  reboot.
+- **Never a bare `docker compose up -d`.** It also starts `scheduler` (resuming
+  the nightly import and the key collision) and fires `pipeline` as a detached
+  one-shot that fights `charting` for the DuckDB write lock. Name the service:
+  `docker compose up -d charting`.
+- **The local DB drifts while the instance is down,** so stale badges on a
+  freshly-raised local dashboard are correct, not a bug.
+
+Full runbook, including how to move the nightly import if it is ever wanted
+locally again: [`deploy/oracle/README.md`](deploy/oracle/README.md).
+
+---
+
 ## Non-Negotiable Build Rules
 
 ### 1. Dockerize everything
 - Every runnable component (ingestion pipeline, scheduler, Streamlit dashboard) must have a `Dockerfile` or be a service in `docker-compose.yml`.
-- Local dev is fine in a venv, but the acceptance test for any phase is `docker compose up`.
+- Local dev is fine in a venv, but the acceptance test for any phase is a Docker
+  build + run — `docker compose build` then `docker compose up -d charting`.
+  **Name the service; a bare `docker compose up` is wrong here** for the reasons
+  in "Where this actually runs" above.
 - Use bind mounts for the data/db paths above — do not bake data into images.
 
 ### 1b. Two words, never one: STATE vs ENVIRONMENT
