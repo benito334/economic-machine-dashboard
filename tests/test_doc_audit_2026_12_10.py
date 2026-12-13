@@ -329,3 +329,136 @@ def test_root_redirect_also_checks_the_browsers_own_location():
     guard = src[start:start + 120]
     assert "here === '/'" in guard, (
         f"the redirect guard lost its location check: {guard!r}")
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# C2 — the /signals/inflation band label (fixed 2026-12-12, after the audit)
+#
+# The Inflation chip has been gated on distance from the central bank's target
+# in percentage points since 2026-10-08. The ±iz band on /signals/inflation is
+# a relative-Z reference band, not that gate, and the page used to call it the
+# "regime threshold" in both the banner and the chart caption. These guard the
+# relabel AND the Target gap cell that was added so the page is not merely less
+# wrong but actually shows the number the chip turns on.
+# ──────────────────────────────────────────────────────────────────────────────
+
+
+def test_inflation_band_is_not_called_a_regime_threshold():
+    from dashboard import force_detail as fd
+
+    assert fd._BAND_LABEL["inflation"] == "Relative-Z band"
+    assert "regime threshold" not in fd._BAND_NOUN["inflation"]
+    assert fd._BAND_NOUN["inflation"] == "relative-Z reference band"
+
+
+def test_growth_band_is_still_called_a_regime_threshold():
+    """Growth's ±gz band IS the Growth chip's gate — relabelling it would be
+    the opposite error. The asymmetry is the whole point of the fix."""
+    from dashboard import force_detail as fd
+
+    assert fd._BAND_NOUN["growth"] == "regime threshold"
+    assert fd._BAND_LABEL["growth"] == "Threshold"
+
+
+def test_inflation_banner_shows_the_target_gap_that_gates_the_chip():
+    from dashboard import force_detail as fd
+
+    html_str = _text(fd._build_banner(
+        "inflation", 0.12, 0.5, 6, 7, 4,
+        {"gz": 0.5, "iz": 0.21, "dynamic": True},
+        "Full", None, {"gz": 0.5, "iz": 0.5, "dynamic": True},
+        gap_pp=1.26, tolerance_pp=0.5,
+    ))
+    assert "Target gap" in html_str
+    assert "+1.26pp" in html_str
+    assert "Relative-Z band" in html_str
+    # and the band must not claim to be the gate
+    assert "regime threshold" not in html_str.lower()
+
+
+def test_inflation_banner_target_gap_degrades_when_the_anchor_is_unavailable():
+    from dashboard import force_detail as fd
+
+    html_str = _text(fd._build_banner(
+        "inflation", 0.12, 0.5, 6, 7, 4,
+        {"gz": 0.5, "iz": 0.21, "dynamic": True},
+        "Full", None, {"gz": 0.5, "iz": 0.5, "dynamic": True},
+        gap_pp=None, tolerance_pp=0.5,
+    ))
+    assert "Target gap" in html_str
+    assert "Transition" in html_str   # the tooltip's honest answer
+
+
+def test_growth_banner_has_no_target_gap_cell():
+    from dashboard import force_detail as fd
+
+    html_str = _text(fd._build_banner(
+        "growth", 0.505, 0.6, 11, 12, 8,
+        {"gz": 0.279, "iz": 0.5, "dynamic": True},
+        "48m", None, {"gz": 0.5, "iz": 0.5, "dynamic": True},
+    ))
+    assert "Target gap" not in html_str
+
+
+def test_inflation_composite_card_caption_disowns_the_band():
+    """The chart caption is the other place the band was called the regime
+    threshold. The gate cannot be drawn on this chart's axis at all — it is in
+    percentage points and the y-axis is in sigma — so the caption has to say so
+    rather than leave the dashed lines to be read as the gate."""
+    import pandas as pd
+    from dashboard.force_detail import _build_force_cards
+
+    dates = pd.date_range("2024-01-01", periods=24, freq="MS")
+    hist = pd.DataFrame({
+        "as_of": dates,
+        "inflation_score": [0.30] * 24,
+        "inflation_breadth": [0.6] * 24,
+    })
+    text = _text(_build_force_cards(
+        "inflation", [], {}, {}, hist, pd.DataFrame(), pd.DataFrame(),
+        thresholds={"gz": 0.5, "iz": 0.21, "dynamic": True},
+        base_thresholds={"gz": 0.5, "iz": 0.5, "dynamic": True},
+    )[0])
+    assert "relative-Z reference band" in text, text
+    assert "not the Inflation chip's gate" in text, text
+    assert "percentage points" in text, text
+
+
+def test_force_page_band_caption_is_not_hardcoded_per_force():
+    """Source guard: the caption must read its noun from _BAND_NOUN, so a
+    future edit cannot re-hardcode "regime threshold" for every force."""
+    src = (_ROOT / "dashboard" / "force_detail.py").read_text()
+    assert "_BAND_NOUN.get(force" in src, "caption no longer reads _BAND_NOUN"
+    assert 'Dashed lines = {tv_str} dynamic regime threshold' not in src
+    assert 'Dashed lines = {tv_str} regime threshold.' not in src
+
+
+def test_revision_log_records_the_band_relabel_in_both_copies():
+    src = (_ROOT / "dashboard" / "methodology.py").read_text()
+    assert src.count('["2026-12-12"') == 2, (
+        "§15 entries must appear in BOTH the copy-section text and the rendered table"
+    )
+    assert src.count("Relative-Z band") >= 1
+
+
+def test_regime_history_gate_chips_are_not_signed_readings():
+    """Found while verifying the C2 fix: `I·GAP(PP) +0.50` read as a live gap
+    of half a point when it is the 0.5pp TOLERANCE — Luxembourg's real gap that
+    month was +2.87pp. Every number in that readout is a gate half-width."""
+    import dashboard.charting as charting
+
+    def _txt(node):
+        if isinstance(node, str):
+            return node
+        ch = getattr(node, "children", None)
+        if ch is None:
+            return ""
+        return "".join(_txt(c) for c in ch) if isinstance(ch, list) else _txt(ch)
+
+    text = "".join(_txt(c) for c in charting._threshold_display_chips(
+        {"gz": 0.226, "iz": 0.150, "gm": 0.04, "dynamic": True},
+        {"gz": 0.50, "iz": 0.50, "gm": 0.04, "dynamic": True},
+    ))
+    assert "±0.23" in text, text
+    assert "+0.23" not in text, "a gate half-width must not render with a + sign"
+    assert "gap gate" in text.lower(), text

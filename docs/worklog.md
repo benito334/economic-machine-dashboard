@@ -4,6 +4,65 @@ Log entries are newest-first. Each entry: date, what was done, what is next, any
 
 ---
 
+## 2026-12-12 — `/signals/inflation` band relabelled; a second gate-as-reading bug found next door
+
+Follow-on to the 2026-12-10 documentation audit, on the owner's instruction: fix
+finding **C2**, which that audit had deferred as a design call.
+
+**The problem.** The inflation force page drew ±`iz` dashed bands on the composite
+chart and labelled them "regime threshold" in both the banner cell and the chart
+caption. Since 2026-10-08 that band gates nothing. The Inflation chip turns on
+|inflation − target| in percentage points; `iz` survives only as a relative-Z
+reference band. A newcomer arriving from the public banner and reading
+"±0.21 regime threshold" would take it for the chip rule.
+
+**The design question resolved itself once stated plainly.** The audit had flagged
+"show the ±`iz` band, the ±0.5pp gap band, or both?" as needing an owner decision.
+It does not: the gate is in percentage points and that chart's y-axis is in standard
+deviations, so the gap band **cannot be drawn there at all**. The answer is both, in
+the forms each can take — the relative band stays on the chart under its own name,
+and the gap appears as a number.
+
+**Shipped.**
+
+- `_BAND_LABEL` / `_BAND_NOUN` in `dashboard/force_detail.py`: inflation's band is
+  now "Relative-Z band" / "relative-Z reference band", with a tooltip saying it does
+  not set the chip. **Growth's ±`gz` band keeps the name "regime threshold"** —
+  there it literally is the chip's gate, and relabelling it would be the opposite
+  error. The asymmetry is the point.
+- New **Target gap** banner cell on the inflation page: the live gap in pp with the
+  ±0.5pp gate beside it, coloured when decisive, degrading to "—" with an honest
+  tooltip when the anchor has no usable read that month. Relabelling alone would
+  have left the page silent about the number the chip actually turns on.
+- The chart caption now says the dashed lines are *not* the gate and why it cannot
+  be drawn on a σ axis.
+- Methodology §8's `iz` row and a §15 entry (both copies).
+
+**The fix demonstrated its own value on screen.** US, Dec 2026: Force Z **−0.080**,
+inside the ±0.15 relative band — on the old page, "nothing happening". Target gap
+**+1.73pp** against a ±0.50pp gate — decisively Inflation. The page had been showing
+the number that says nothing and hiding the number that decides.
+
+**A second instance found while verifying, and fixed (C5).** Regime History's header
+readout renders every threshold through one `_chip` helper, which printed them
+**signed**: `I·GAP(PP) +0.50` beside `G·Z +0.41`. Both are gate HALF-WIDTHS, but the
+signed form makes the inflation one read as a live gap of half a point — while
+Luxembourg's actual gap that month was **+2.87pp**. Same defect as C2 (a gate
+presented as a reading), one page over. Now `G·Z ±0.41 (±0.50) · I·GAP GATE ±0.50 ·
+G·Δ ±0.040`. Three tests in `test_charting.py` rewritten for the new format, not
+deleted.
+
+**Verified.** Browser-checked on `/signals/inflation` and `/regime-history` for the
+**United States and Luxembourg**; the anchored gap resolves for all 14 countries
+(US +1.73, LU +2.87, CN −3.00, IN −2.00 …), so the "—" path is the genuine
+no-fresh-read case rather than a country that was never wired up.
+
+**Next.** Nothing queued from this. The audit's remaining follow-ups (§5 of
+`docs/doc_audit_2026-12-10.md`) are the `prevent_initial_call` grep suggested by C4
+and §11's hardcoded signal counts.
+
+---
+
 ## 2026-12-10 — Documentation audit: /guide and /methodology brought current
 
 The dashboard is public now, the root lands on Relative Cycles, and the banner on
