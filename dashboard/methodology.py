@@ -267,8 +267,11 @@ def get_layout() -> html.Div:
             html.H2("Methodology", style={"fontSize": "1.4rem", "marginBottom": "4px"}),
             html.P(
                 "How every number on this dashboard is produced — from raw API response "
-                "to regime quadrant.  Each section includes the relevant equations with "
-                "live parameter values and a copy button to grab everything at once.",
+                "to the two regime chips.  Each section includes the relevant equations "
+                "with live parameter values and a copy button to grab everything at once.  "
+                "Section 8 is the classification rule and Section 15 dates every change to "
+                "it; Section 19 is what this methodology has NOT been shown to do, and is "
+                "the section to read before acting on any of the rest.",
                 style={"color": "var(--muted-color)", "fontSize": "0.83rem"},
             ),
         ], className="pt-3 pb-1"),
@@ -283,20 +286,32 @@ def get_layout() -> html.Div:
                         "This tool is a diagnostic, cross-country macro-regime dashboard in the "
                         "Ray Dalio 'Economic Machine' tradition. It ingests macroeconomic data "
                         "from free/open APIs, normalises each series into a standardised signal, "
-                        "classifies each economy into one of four macro seasons, and presents a "
+                        "classifies each economy on two independent chips (Growth and Inflation), and presents a "
                         "multi-panel diagnostic terminal.",
+                        "THE FOUR MACRO SEASONS (Expansion, Inflationary Boom, Stagflation, "
+                        "Disinflationary Slowdown) are map geography, not the decision rule. They "
+                        "have not classified anything since 2026-07-06: a month's season is now "
+                        "derived from the two chips, and a month where either chip reads "
+                        "Transition has no season (§8).",
+
                         "It is a diagnostic tool, not an allocator. No portfolio construction, "
                         "risk-parity weights, or trade recommendations are produced here. Those "
                         "belong to the separate Allocation Layer project.",
+
+                        "WHAT IT HAS NOT BEEN SHOWN TO DO: no relationship between the regime "
+                        "chips and subsequent asset returns can be demonstrated at conventional "
+                        "significance on this data, even pooled across 11 countries. The chips "
+                        "are a diagnosis. See Section 19 for the measurements behind that "
+                        "statement, and for the state-vs-environment distinction it rests on.",
                     ],
                     tables=[(
                         ["Concept", "Definition"],
                         [
-                            ["Force",          "One of the five fundamental economic forces: Growth, Inflation, Policy, Credit/Debt, External/Trade"],
+                            ["Force",          "A family of signals read as one composite. Six are computed: Growth, Inflation, Interest Rate, Credit, Volatility, Productivity Trend. A seventh family, Order (big-cycle structural measures), is published per signal and feeds no composite by design"],
                             ["Signal",         "A single normalised, time-stamped indicator observation for a given country and force"],
                             ["Composite",      "Weighted mean Z-score across the signals that belong to Growth or Inflation"],
                             ["Growth Regime",  "Growth / Transition / Retraction — classified by the composite Z level against a configurable threshold (see §8); momentum annotates a Growth reading rather than gating it"],
-                            ["Inflation Regime","Inflation / Transition / Disinflation — classified independently, and unlike growth it DOES require momentum to agree (§8)"],
+                            ["Inflation Regime","Inflation / Transition / Disinflation — classified on the DISTANCE FROM THE CENTRAL BANK'S TARGET in percentage points (not a Z-score); momentum gates nothing (§8)"],
                             ["Vintage",        "A point-in-time API snapshot (available for FRED series only)"],
                         ]
                     )],
@@ -309,18 +324,31 @@ def get_layout() -> html.Div:
                     "Inflation), and presents a multi-panel diagnostic terminal."
                 ),
                 _p(
+                    "The four macro seasons (Expansion, Inflationary Boom, Stagflation, "
+                    "Disinflationary Slowdown) are map geography, not the decision rule.  They "
+                    "have not classified anything since 2026-07-06: a month's season is derived "
+                    "from the two chips, and a month where either chip reads Transition has no "
+                    "season at all.  See Section 8."
+                ),
+                _p(
                     "It is a diagnostic tool, not an allocator.  No portfolio construction, "
                     "risk-parity weights, or trade recommendations are produced here.  Those "
                     "belong to the separate Allocation Layer project."
                 ),
+                _note("What it has NOT been shown to do: no relationship between the regime "
+                      "chips and subsequent asset returns can be demonstrated at conventional "
+                      "statistical significance on this data \u2014 not even pooled across 11 "
+                      "countries.  The chips are a diagnosis, which is what Ray said they were "
+                      "for.  Section 19 carries the measurements, and the state-vs-environment "
+                      "distinction that goes with them."),
                 _table(
                     ["Concept", "Definition"],
                     [
-                        ["Force",           "One of the five fundamental economic forces: Growth, Inflation, Policy, Credit/Debt, External/Trade"],
+                        ["Force",           "A family of signals read as one composite. Six are computed: Growth, Inflation, Interest Rate, Credit, Volatility, Productivity Trend. A seventh family, Order (big-cycle structural measures), is published per signal and feeds no composite by design"],
                         ["Signal",          "A single normalised, time-stamped indicator observation for a given country and force"],
                         ["Composite",       "Weighted mean Z-score across the signals that belong to Growth or Inflation"],
                         ["Growth Regime",   "Growth / Transition / Retraction — classified by the composite Z level against a configurable threshold (see §8); momentum annotates a Growth reading rather than gating it"],
-                        ["Inflation Regime","Inflation / Transition / Disinflation — classified independently, and unlike growth it DOES require momentum to agree (§8)"],
+                        ["Inflation Regime","Inflation / Transition / Disinflation — classified on the DISTANCE FROM THE CENTRAL BANK'S TARGET in percentage points (not a Z-score); momentum gates nothing (§8)"],
                         ["Vintage",         "A point-in-time API snapshot (available for FRED series only)"],
                     ]
                 ),
@@ -538,9 +566,17 @@ def get_layout() -> html.Div:
             # 5 ── Momentum ─────────────────────────────────────────────────────
             dbc.AccordionItem([
                 _copy_btn(_section_text(
-                    "5 · Momentum",
+                    "5 · Momentum & Breadth",
                     [
-                        "Two complementary momentum metrics are shown in the regime summary strip.",
+                        "TWO DIFFERENT IDEAS, and they used to share a word. MOMENTUM is a rate "
+                        "of change — how fast the force score is moving. BREADTH is a headcount "
+                        "— what share of the force's signals are moving in its positive "
+                        "direction. The breadth metrics were called `*_momentum` until "
+                        "2026-10-07, which put the two under one name in the same UI; they are "
+                        "now `*_breadth` in the model, the database and the labels. The "
+                        "per-signal ‘Momentum’ column and the ‘Momentum Z (12mo)’ / ‘Δ MoM’ "
+                        "readouts were deliberately left alone, because those genuinely are "
+                        "momentum.",
                         "Δ MoM: month-on-month change in force composite score. Positive = force "
                         "is intensifying; negative = force is easing.",
                         "Momentum Z (12 mo): Z-score of the current MoM delta against the "
@@ -548,7 +584,7 @@ def get_layout() -> html.Div:
                         "today's rate of change unusually fast or slow compared with recent "
                         "history?' A high positive value means the force is accelerating at a "
                         "historically unusual pace.",
-                        "Force momentum breadth: fraction of contributing signals moving in the "
+                        "Force breadth (`*_breadth`): fraction of contributing signals moving in the "
                         "force-positive direction. Growth counts rising signals (falling for "
                         "inverted unemployment); Inflation counts rising signals.",
                         "Direction flag: each signal is tagged rising/falling/flat based on its "
@@ -557,9 +593,17 @@ def get_layout() -> html.Div:
                         "Momentum percentile (D1): the 3-month change for each signal is "
                         "percentile-ranked against its own full history of 3-month changes.",
                     ],
-                    formulas=[F("Force/momentum weight tilt"), F("Force momentum breadth")],
+                    formulas=[F("Force/momentum weight tilt"), F("Force breadth")],
                 )),
-                _p("Two complementary momentum metrics are shown in the regime summary strip."),
+                _p("Two different ideas live in this section, and they used to share a "
+                   "word.  MOMENTUM is a rate of change — how fast a force score is moving.  "
+                   "BREADTH is a headcount — what share of a force's signals are moving in its "
+                   "positive direction.  The breadth metrics were named `*_momentum` until "
+                   "2026-10-07, which put both ideas under one label in the same UI; they are "
+                   "now `*_breadth` in the model, the database columns and the on-screen "
+                   "labels.  The per-signal ‘Momentum’ direction column and the "
+                   "‘Momentum Z (12mo)’ / ‘Δ MoM’ readouts keep the word on purpose, because "
+                   "those genuinely are rates of change."),
                 _sub("Δ MoM — month-on-month change in force score"),
                 _p("The raw difference between the current composite force score and the "
                    "previous period's score.  Positive = force is intensifying; "
@@ -573,10 +617,13 @@ def get_layout() -> html.Div:
                    "sharply."),
                 _note("Guidance: momentum Z-scores should use a 6–12 month rolling window "
                       "for monthly data; the current implementation uses 12 months."),
-                _sub("Force momentum breadth"),
-                _p("Fraction of contributing signals moving in the force-positive direction.  "
-                   "Growth counts rising signals (falling for inverted unemployment); Inflation "
-                   "counts rising signals.  Direction is based on each signal's 3-month change."),
+                _sub("Force breadth (the column named *_breadth)"),
+                _p("Fraction of contributing signals moving in the force-positive "
+                   "direction.  Growth counts rising signals (falling, for inverted "
+                   "unemployment); Inflation counts rising signals.  Direction is based on each "
+                   "signal's 3-month change.  This is a share of a basket, never a speed: 8 of "
+                   "12 growth signals rising is breadth 0.67 whether they are creeping or "
+                   "surging."),
                 _sub("Direction flag"),
                 _p("Each signal is tagged rising / falling / flat based on its 3-month "
                    "absolute change.  The change must exceed 10% of the signal's own "
@@ -589,8 +636,8 @@ def get_layout() -> html.Div:
                    "the current rate of change is faster than 90% of all historical readings.  "
                    "This normalises momentum across series with very different volatility."),
                 _inline_formula(F("Force/momentum weight tilt")),
-                _inline_formula(F("Force momentum breadth")),
-            ], title="5 · Momentum"),
+                _inline_formula(F("Force breadth")),
+            ], title="5 · Momentum & Breadth"),
 
             # 6 ── Dynamic Force Weighting ──────────────────────────────────────
             dbc.AccordionItem([
@@ -743,22 +790,24 @@ def get_layout() -> html.Div:
                         [
                             ["Growth Score",
                              "Σ(w_eff_i × Z_adj_i) / Σ(w_eff_i)  for growth signals",
-                             "unemployment is inverted; up to 12 configured signals "
+                             "US basket, verified 2026-12-10: unemployment is inverted; 12 configured signals "
                              "(9 cyclical + 3 long-run productivity-trend, added 2026-07-05)"],
                             ["Inflation Score",
                              "Σ(w_eff_i × Z_adj_i) / Σ(w_eff_i)  for inflation signals",
-                             "up to 7 configured; breakeven_avg (blended 5Y/10Y) at base_share=0.5; "
+                             "US basket, verified 2026-12-10: 7 configured; breakeven_avg (blended 5Y/10Y) at base_share=0.5; "
                              "pce_core/cpi_core at 1.0"],
                             ["Volatility Score",
                              "Σ(w_eff_i × Z_adj_i) / Σ(w_eff_i)  for volatility signals",
                              "US: realized vol + VIX; EZ/KR: realized vol only (single-signal, "
                              "low-coverage). Added 2026-07-05 — does not feed the regime label "
                              "directly; see Section 8"],
-                            ["Confidence",
-                             "½ × (N_G_agree / N_G + N_I_agree / N_I)",
-                             "Fraction of contributing signals (with non-null direction) consistent "
-                             "with composite sign; averaged across both forces; defaults to 50% if "
-                             "a basket has no directional signals"],
+                            ["Confidence (Chip Direction Agreement)",
+                             "mean over forces of (signals agreeing with the chip's heading / contributing signals)",
+                             "Redefined 2026-10-07. Share of the signals that BUILD each composite "
+                             "whose direction agrees with that composite's MoM heading, inverted "
+                             "signals flipped; averaged across the two forces. Computed in the "
+                             "pipeline. NOT agreement with the four-season quadrant, which is what "
+                             "it used to measure"],
                             ["Disequilibrium",
                              "Mean |Z(distance from equilibrium)| across 5 force groups",
                              "Signals how stretched the economy is across all dimensions"],
@@ -769,7 +818,7 @@ def get_layout() -> html.Div:
                            "how many active components contributed."],
                     formulas=[
                         F("Effective weight and force score"),
-                        F("Regime confidence"),
+                        F("Chip direction agreement"),
                         F("Structural disequilibrium"),
                     ],
                 )),
@@ -781,13 +830,13 @@ def get_layout() -> html.Div:
                         ["Growth Score",
                          "Σ(w_eff_i × Z_adj_i) / Σ(w_eff_i)  for growth signals",
                          "unemployment is inverted (lower = better growth); "
-                         "up to 12 configured signals (stale or low-history signals excluded at "
+                         "US basket, verified 2026-12-10 — 12 configured signals (stale or low-history signals excluded at "
                          "runtime) — 9 cyclical signals reweighted 2026-07-05 via GDP-regression "
                          "calibration, plus 3 long-run productivity-trend signals (productivity, "
                          "TFP, R&D intensity) added the same day; see the basket table below"],
                         ["Inflation Score",
                          "Σ(w_eff_i × Z_adj_i) / Σ(w_eff_i)  for inflation signals",
-                         "up to 7 configured signals; breakeven_avg (blended mean of 5Y and 10Y "
+                         "US basket, verified 2026-12-10 — 7 configured signals; breakeven_avg (blended mean of 5Y and 10Y "
                          "TIPS breakevens, merged 2026-07-05 to avoid double-counting market-implied "
                          "expectations) carries base_share = 0.5; "
                          "pce_core and cpi_core are anchors at base_share = 1.0"],
@@ -799,12 +848,16 @@ def get_layout() -> html.Div:
                          "(12-month window, ×√12) since no free daily equity feed exists for "
                          "either — single-signal, low-coverage, directional-only. Does not feed "
                          "the Growth/Inflation regime label directly; see Section 8"],
-                        ["Confidence",
-                         "½ × (N_G_agree / N_G + N_I_agree / N_I)",
-                         "Fraction of contributing signals (with a non-null direction) "
-                         "whose 3-month direction is consistent with the composite sign; "
-                         "averaged across Growth and Inflation baskets; "
-                         "defaults to 50% if a basket has no directional signals"],
+                        ["Confidence (Chip Direction Agreement)",
+                         "mean over forces of (signals agreeing with the chip's heading / "
+                         "contributing signals)",
+                         "Redefined 2026-10-07 — see Section 8.  Share of the signals that "
+                         "actually build each composite whose own direction agrees with that "
+                         "composite's month-on-month heading, with inverted signals flipped "
+                         "(falling unemployment agrees with rising growth); averaged across the "
+                         "two forces.  Computed in the pipeline, not live in the dashboard.  It "
+                         "is NOT agreement with the four-season quadrant, which is what the "
+                         "column held before that date"],
                         ["Disequilibrium",
                          "Mean absolute Z-score distance from declared equilibrium "
                          "across 5 force groups",
@@ -816,7 +869,7 @@ def get_layout() -> html.Div:
                       "runtime.  n_growth_signals / n_inflation_signals in the header shows "
                       "how many active components contributed."),
                 _inline_formula(F("Effective weight and force score")),
-                _inline_formula(F("Regime confidence")),
+                _inline_formula(F("Chip direction agreement")),
                 _inline_formula(F("Structural disequilibrium")),
 
                 _sub("Interest Rate basket — US default importances"),
@@ -1030,41 +1083,60 @@ def get_layout() -> html.Div:
                 _copy_btn(_section_text(
                     "8 · Regime Classification",
                     [
-                        "Momentum plays two distinct roles in this system — weight tilt during "
-                        "score computation, and a confirmation gate on the displayed regime chips — "
-                        "and a third, simpler rule governs the stored historical quadrant.",
+                        "THE HEADLINE. The two chips do not share a framework, and that is the "
+                        "single most important thing to understand about this section. Growth is "
+                        "scored RELATIVE to its own history, because growth has no naturally "
+                        "correct level. Inflation is scored ABSOLUTELY, against the central "
+                        "bank's published target, because it has one. Ray Dalio's ruling on the "
+                        "question (2026-10-03): growth and inflation “are different animals and "
+                        "must not share a framework”; for inflation, “the market, the central "
+                        "bank, and everyone else is always looking at inflation in terms of how "
+                        "far are we from the target. That's the anchor.”",
 
-                        "ROLE 1 — Weight tilt (pipeline, always active): before the composite "
-                        "Z-scores are computed, each signal's effective weight is multiplied by a "
-                        "momentum agreement factor (see Section 6). When a signal's direction agrees "
-                        "with its force's expected direction, its weight is boosted up to 1.5×; "
-                        "disagreement damps it below 1.0×. This shifts how much each signal "
-                        "contributes to growth_score and inflation_score, but does not gate the "
-                        "regime label itself.",
+                        "GROWTH CHIP — relative, level-only. Growth when the composite growth "
+                        "Z-score exceeds +gz, Retraction below −gz, Transition otherwise. The "
+                        "condition must hold for `sustained_months` consecutive months (default "
+                        "2). The month-over-month change does NOT gate it (changed 2026-10-06).",
 
-                        "ROLE 2 — Regime chip classification (dashboard display): Growth and "
-                        "Inflation are classified independently, and since 2026-10-06 the two "
-                        "chips use DIFFERENT rules. "
-                        "GROWTH is level-gated: Growth (Z > +gz), Retraction (Z < -gz), Transition "
-                        "otherwise — the month-over-month change does NOT gate the chip. "
-                        "INFLATION keeps the dual condition: Inflation (Z > +iz AND ΔMoM > im), "
-                        "Disinflation (Z < -iz AND ΔMoM < -im), Transition otherwise. "
-                        "Both chips additionally require the Z leg to have held for "
-                        "sustained_months consecutive periods (default 2).",
+                        "INFLATION CHIP — absolute, anchored to target. Inflation when the gap "
+                        "between measured inflation and the central bank's target exceeds "
+                        "+`bands.tolerance_pp` (default 0.5 percentage points), Disinflation "
+                        "below −tolerance, Transition otherwise, with the same sustained-months "
+                        "condition. The gap comes from `indicators.inflation_anchor.gap_series`, "
+                        "which picks each country's gap series in configured order (US leads with "
+                        "core PCE, the Fed's operational guide). This is a distance in percentage "
+                        "points — NOT a Z-score, and NOT volatility-scaled. Changed 2026-10-08; "
+                        "the relative-Z gate and the `im` momentum gate were both retired, and "
+                        "the `im` slider removed.",
 
-                        "WHY THE TWO CHIPS DIFFER. The momentum gate measurably helps the "
-                        "inflation chip (label flips 33% of months with it vs 9% without) and did "
-                        "nothing for growth (37.0% -> 37.0% in the 2026-10-03 calibration, which "
-                        "only ever compared gm 0.0/0.05/0.1 and never tested removing it). "
-                        "Validated against NBER recession dating, which is independent of every "
-                        "series this dashboard ingests: of the 209 months whose growth Z sits "
-                        "above the level gate, ZERO fall inside an NBER recession — whether the "
-                        "score is still accelerating, flat, or fading. The old rule pushed "
-                        "high-but-flat months into Transition, a bucket that is 23%-within-a-year "
-                        "of a recession, so the label was actively misleading. Ray Dalio's own "
-                        "ruling on the same question: 'if the level is below the threshold, the "
-                        "regime is not Growth, regardless of momentum' — the level is the primary "
-                        "gate.",
+                        "A caller that supplies no gap gets Transition, never a silent fallback "
+                        "to the retired Z rule. A missing anchor is therefore visible on screen "
+                        "(everything reads Transition) rather than quietly wrong.",
+
+                        "WHY THE ASYMMETRY IS CORRECT. Scoring inflation against its own recent "
+                        "history said “below normal” in a month when headline CPI was 3.4% and "
+                        "the Fed was hiking to 3.75–4.00% — because every post-2019 window is "
+                        "dominated by the 2021–23 shock. The same month's distance from target "
+                        "said “above target”, which is the fact the central bank and the bond "
+                        "market were acting on. Measured effect of the change: the inflation chip "
+                        "goes from 18% to 67% of months decisive, median episode 1.3 → 9.8 "
+                        "months, flip rate 1.9 → 1.4/yr. Brazil and Mexico fired for the first "
+                        "time in a decade.",
+
+                        "WHY GROWTH LOST ITS MOMENTUM GATE (the earlier half of the same "
+                        "question, 2026-10-06). Validated against NBER recession dating, which is "
+                        "independent of every series this dashboard ingests: of the 209 months "
+                        "whose growth Z sits above the level gate, ZERO fall inside an NBER "
+                        "recession — whether the score is accelerating, flat, or fading, and a "
+                        "high-but-flat month sits a median 77 months from the next recession "
+                        "onset. The old rule pushed those months into Transition, a bucket that "
+                        "is 23%-within-a-year of a recession, so the label was actively "
+                        "misleading. The momentum gate had measurably helped the INFLATION chip "
+                        "at the time (flips 33% of months with it vs 9% without) and did nothing "
+                        "for growth (37.0% → 37.0% in the 2026-10-03 calibration, which only "
+                        "ever compared gm 0.0/0.05/0.1 and never tested removing it). Ray's "
+                        "ruling: “if the level is below the threshold, the regime is not Growth, "
+                        "regardless of momentum.”",
 
                         "GROWTH MOMENTUM SUB-STATE. Momentum was not discarded for growth, it "
                         "moved. A Growth reading is annotated accelerating (ΔMoM > gm), flat "
@@ -1072,189 +1144,343 @@ def get_layout() -> html.Div:
                         "NOT part of the chip vocabulary: rebuilding the same three-way split on "
                         "the Chicago Fed's independently-weighted CFNAI-MA3 reproduces it only "
                         "weakly (54% sub-state agreement; the accelerating-vs-flat separation on "
-                        "forward realized GDP falls from +0.39pp to +0.21pp), so it informs rather "
-                        "than labels. It is deliberately growth-only — the equivalent split on the "
-                        "Retraction side does not separate at all (+1.42 / +1.01 / +1.43pp).",
+                        "forward realized GDP falls from +0.39pp to +0.21pp), so it informs "
+                        "rather than labels. It is deliberately growth-only — the equivalent "
+                        "split on the Retraction side does not separate at all "
+                        "(+1.42 / +1.01 / +1.43pp).",
 
-                        "Default thresholds: gz = 0.5, iz = 0.5, gm = 0.04, im = 0.05. "
-                        "Note gm and im now mean different things: im GATES the inflation chip, "
-                        "while gm only sets the accelerating/flat band inside a Growth reading. "
-                        "Adjust via the 'Regime Thresholds' button on the Regime History page; "
-                        "settings persist in browser localStorage.",
+                        "THRESHOLDS AND WHAT EACH ONE DOES. Defaults: gz = 0.5 (growth level "
+                        "gate, in sigma), gm = 0.04 (the accelerating/flat band of the growth "
+                        "sub-state — it gates NOTHING), iz = 0.5 (the inflation RELATIVE-Z "
+                        "display band only, used on the Regime History inflation panel and the "
+                        "Signals pages — it no longer touches the chip), dynamic = True, "
+                        "conc_adj = False. There is no `im`. The inflation chip's gate lives in "
+                        "config/inflation_anchor.yaml::bands.tolerance_pp, not on a slider, "
+                        "because it is a property of the central bank's mandate rather than a "
+                        "viewer preference. Adjust the rest via the ‘Regime Thresholds’ button "
+                        "on the Regime History page; settings persist in browser localStorage "
+                        "under a version stamp, so a store written against older defaults "
+                        "migrates to the current ones instead of silently running a retired "
+                        "rule.",
 
-                        "DYNAMIC THRESHOLDS (added 2026-07-05, ON by default since 2026-07-09): a 'Use dynamic thresholds "
-                        "(Ray Dalio algorithm)' checkbox in the same modal replaces the flat gz/iz "
-                        "with values computed fresh for each period: (1) a country-specific baseline "
-                        "= 0.6 × the 24-month rolling standard deviation of that force's own Z-score "
-                        "history (look-ahead safe); (2) an inflation-only credit-tightness multiplier "
-                        "that widens iz when the Credit composite is very tight; (3) a volatility "
-                        "multiplier on both gz and iz — a 12-month rolling standard deviation of the "
-                        "force's own Z-score history ('vol of the vol', i.e. signal noisiness, "
-                        "distinct from the market-based Volatility force) — that widens thresholds "
-                        "when a force has been erratic recently; (4) the three combine "
-                        "multiplicatively. A separate correlation-divergence flag (not fed back into "
-                        "the thresholds) marks when Growth and Inflation have moved in opposite "
-                        "directions for 3 consecutive months, historically associated with a "
-                        "policy-rate or credit-cycle shift. Off by default — existing behavior is "
-                        "unchanged unless a user opts in. See docs/Guidance/ray_dalio_review_log.md #23.",
+                        "DYNAMIC THRESHOLDS (added 2026-07-05, ON BY DEFAULT since 2026-07-09 "
+                        "— backtest G2 found dynamic never worse than fixed). gz stops being a "
+                        "flat constant and is recomputed every period: (1) a country-specific "
+                        "baseline = 0.6 × the 24-month rolling standard deviation of that "
+                        "force's own Z-score history (look-ahead safe, shift(1)), floored at "
+                        "0.15 sigma; (2) a volatility multiplier — the 12-month rolling standard "
+                        "deviation of the composite's own Z-score history ('vol of the vol', "
+                        "i.e. how erratic the composite itself has been, distinct from the "
+                        "market-based Volatility force); (3) these combine multiplicatively. The "
+                        "algorithm also computes a credit-tightness multiplier on iz, which "
+                        "continues to scale the relative-Z DISPLAY band but no longer reaches "
+                        "the chip — the inflation gate is an absolute distance from a published "
+                        "target, and scaling that by recent volatility would defeat the point of "
+                        "anchoring it. Consequence for reading the dashboard: the slider value "
+                        "is a BASE, so the threshold actually classifying a given month is "
+                        "usually not the slider value. Headers show the effective value with the "
+                        "base in parentheses (US 2026-10: base 0.50, effective 0.226). The "
+                        "checkbox turns it off and an explicitly stored 'off' is respected. Full "
+                        "spec: docs/Guidance/ray_dalio_review_log.md, punch item #23.",
+
+                        "CAPEX-CONCENTRATION ADJUSTMENT (`conc_adj`, US only, default off). When "
+                        "IT investment supplies more than a quarter of all real GDP growth, a "
+                        "growth composite built from broad-economy signals is partly reading one "
+                        "sector's capex schedule — a lower-confidence read, so the GROWTH "
+                        "threshold widens. It never touches the score itself and never the "
+                        "inflation chip. See docs/ai_bubble_monitor_plan.md §6.",
+
+                        "DIVERGENCE FLAG. A correlation-divergence flag — not fed back into the "
+                        "thresholds — marks when Growth and Inflation have moved in opposite "
+                        "directions for 3 consecutive months, which Ray's framework associates "
+                        "with a policy-rate or credit-cycle shift. It is surfaced as the amber "
+                        "DIVERGENCE badge on the Command Center and the regime strip "
+                        "(since 2026-07-09).",
 
                         "WHAT FEEDS THE LABEL: the regime category is classified from Growth and "
                         "Inflation only. Rate, the market Volatility force, Debt Stress, and the "
                         "Cycle Health Index are computed and displayed but do NOT enter the "
-                        "classification. The one indirect exception is Credit tightness (plus each "
-                        "composite's own recent noisiness and the country's rolling volatility), "
-                        "which in dynamic mode bends the ± thresholds rather than becoming part of "
-                        "the score. Direct: growth_score, inflation_score (+ momentum). Indirect "
-                        "(dynamic mode only): credit tightness, composite noise, country volatility. "
-                        "Not in the label: rate_score, volatility_score, debt stress, cycle health.",
+                        "classification. The indirect exceptions all bend the GROWTH threshold "
+                        "rather than entering any score: the composite's own recent noisiness, "
+                        "the country's rolling volatility, and (US only, opt-in) capex "
+                        "concentration.",
 
-                        "STORED QUADRANT (database) uses a different, simpler rule: "
-                        "sign(growth_score) × sign(inflation_score) → one of four labels "
-                        "(Expansion, Inflationary Boom, Stagflation, Disinflationary Slowdown). "
-                        "No momentum condition is applied. This is the label used in the Global "
-                        "Overview table and historical regime replay. The dashboard chips and the "
-                        "stored quadrant will diverge whenever the Z-score is in the right half-plane "
-                        "but momentum is flat or negative — the chips will show Transition while "
-                        "the stored quadrant still shows the named season.",
+                        "THE FOUR SEASONS are map geography derived from the two chips, not a "
+                        "classifier: Growth+Inflation = Inflationary Boom, Growth+Disinflation = "
+                        "Expansion, Retraction+Inflation = Stagflation, "
+                        "Retraction+Disinflation = Disinflationary Slowdown. Any month where "
+                        "either chip reads Transition has NO season and is labelled "
+                        "‘Transition — no clear season’. Deriving the season from the chips "
+                        "(`_season_label`) rather than recomputing it from levels is what makes "
+                        "it impossible for the map to name a season the chips do not support — "
+                        "a level-only version misses the sustained-months condition and did "
+                        "exactly that on the UK in October 2026. A separate positional helper "
+                        "(`_season_from_levels`) is used ONLY for background terrain and for the "
+                        "weight Monte Carlo, where a perturbed weight vector has no history to "
+                        "sustain.",
 
-                        "Confidence = fraction of active signals whose direction agrees with the "
-                        "regime classification. High disequilibrium means structural forces are far "
-                        "from equilibrium across multiple dimensions.",
+                        "STORED QUADRANT (database column `quadrant`) is a different, older and "
+                        "much simpler rule, kept for the Global Overview table and historical "
+                        "replay: the signs of the two composite scores pick one of four names, "
+                        "with no threshold, no sustained condition and no target anchoring. It "
+                        "will therefore disagree with the chips often, and the chips are the "
+                        "current rule.",
+
+                        "CONFIDENCE is Chip Direction Agreement (redefined 2026-10-07): for each "
+                        "force, the share of the signals that actually BUILD that composite "
+                        "whose own direction agrees with the composite's month-over-month "
+                        "heading, with inverted signals flipped so that falling unemployment "
+                        "counts as agreeing with rising growth. `confidence` is the mean of the "
+                        "two per-force values. It measures nothing about the four-season "
+                        "quadrant, which is what it used to measure. High disequilibrium — a "
+                        "separate metric — means structural forces are far from equilibrium "
+                        "across multiple dimensions.",
                     ],
                     tables=[(
                         ["Layer", "Label", "Condition", "Note"],
                         [
-                            ["Stored quadrant", "Expansion",             "growth_score ≥ 0  AND  inflation_score ≥ 0", "DB / Global Overview; no momentum gate"],
-                            ["Stored quadrant", "Inflationary Boom",     "growth_score ≥ 0  AND  inflation_score < 0",  ""],
-                            ["Stored quadrant", "Stagflation",           "growth_score < 0  AND  inflation_score ≥ 0",  ""],
+                            ["Growth chip",     "Growth",      "Z > +gz, sustained N months",  "Relative to its own history; no momentum gate (2026-10-06)"],
+                            ["Growth chip",     "Transition",  "|Z| <= gz",                    "The modal reading, and an honest one"],
+                            ["Growth chip",     "Retraction",  "Z < -gz, sustained N months",  ""],
+                            ["— sub-state",     "accelerating","Growth  AND  ΔMoM > gm",       "Annotation on a Growth chip, not a label"],
+                            ["— sub-state",     "flat",        "Growth  AND  |ΔMoM| <= gm",    ""],
+                            ["— sub-state",     "fading",      "Growth  AND  ΔMoM < -gm",      "No equivalent on Retraction — unsupported by the evidence"],
+                            ["Inflation chip",  "Inflation",   "gap > +tolerance_pp, sustained N", "gap = inflation − central-bank target, in PERCENTAGE POINTS (2026-10-08)"],
+                            ["Inflation chip",  "Transition",  "|gap| <= tolerance_pp",        "Also the reading when no gap can be computed"],
+                            ["Inflation chip",  "Disinflation","gap < -tolerance_pp, sustained N", ""],
+                            ["Season (map)",    "Inflationary Boom", "Growth chip  AND  Inflation chip", "Derived from the chips; geography, not a classifier"],
+                            ["Season (map)",    "Expansion",   "Growth chip  AND  Disinflation chip", ""],
+                            ["Season (map)",    "Stagflation", "Retraction chip  AND  Inflation chip", ""],
+                            ["Season (map)",    "Disinflationary Slowdown", "Retraction chip  AND  Disinflation chip", ""],
+                            ["Season (map)",    "Transition — no clear season", "either chip reads Transition", "~68% of months"],
+                            ["Stored quadrant", "Inflationary Boom", "growth_score >= 0  AND  inflation_score >= 0", "DB column only; sign-only, no thresholds, no anchor — superseded by the chips"],
+                            ["Stored quadrant", "Expansion",   "growth_score >= 0  AND  inflation_score < 0",  ""],
+                            ["Stored quadrant", "Stagflation", "growth_score < 0  AND  inflation_score >= 0",  ""],
                             ["Stored quadrant", "Disinflationary Slowdown","growth_score < 0 AND  inflation_score < 0", ""],
-                            ["Growth chip",     "Growth",      "Z > +gz",                     "Level-gated since 2026-10-06; no momentum gate"],
-                            ["Growth chip",     "Transition",  "|Z| <= gz",                   ""],
-                            ["Growth chip",     "Retraction",  "Z < -gz",                     ""],
-                            ["— sub-state",     "accelerating","Growth  AND  ΔMoM > gm",      "Annotation on a Growth chip, not a label"],
-                            ["— sub-state",     "flat",        "Growth  AND  |ΔMoM| <= gm",   ""],
-                            ["— sub-state",     "fading",      "Growth  AND  ΔMoM < -gm",     ""],
-                            ["Inflation chip",  "Inflation",   "Z > +iz  AND  ΔMoM > im",    ""],
-                            ["Inflation chip",  "Transition",  "|Z| <= iz  OR  momentum disagrees",   ""],
-                            ["Inflation chip",  "Disinflation","Z < -iz  AND  ΔMoM < -im",   ""],
                         ]
                     )],
                     notes=[
-                        "The growth chip is level-gated and the inflation chip is not — see the "
-                        "narrative above for the evidence behind that asymmetry. gm no longer "
-                        "gates the growth chip; it sets the accelerating/flat band of the "
-                        "sub-state annotation.",
+                        "Growth is relative and inflation is absolute. If you take one thing "
+                        "from this section, take that: the two chips' numbers are in different "
+                        "units (sigma vs percentage points) and are not comparable quantities.",
+                        "gm does not gate the growth chip; it sets the accelerating/flat band of "
+                        "the sub-state annotation. There is no `im` at all.",
                         "Historical note: 2022 US shows Growth + Inflation (not Retraction) "
                         "because employment Z-scores were strongly positive. Retraction correctly "
                         "appears from March 2023 when growth Z-scores turned negative.",
                     ],
                 )),
-                _p("Momentum plays two distinct roles.  First, during score computation the "
-                   "pipeline tilts each signal's effective weight by a momentum-agreement factor "
-                   "(see Section 6) — signals whose direction confirms the force get up to 1.5× "
-                   "weight; conflicting signals are down-weighted.  This shapes the composite "
-                   "Z-scores before any regime label is applied."),
-                _p("Second, the dashboard regime chips use momentum differently per chip "
-                   "(since 2026-10-06).  The INFLATION chip fires only when BOTH the composite "
-                   "Z-score AND the month-over-month delta cross their thresholds.  The GROWTH "
-                   "chip is gated on the level alone — momentum instead annotates a Growth "
-                   "reading as accelerating / flat / fading.  Both chips require the Z leg to "
-                   "have held for sustained_months consecutive periods, which is what prevents "
-                   "single-period spikes from triggering a regime change."),
+                _p("The two chips do not share a framework, and that is the single most "
+                   "important thing to understand here.  "
+                   "GROWTH is scored RELATIVE to its own history, because growth has no "
+                   "naturally correct level — nobody can say what the right rate of industrial "
+                   "production is.  "
+                   "INFLATION is scored ABSOLUTELY, against the central bank's published target, "
+                   "because it has one.  Ray Dalio's ruling on the question (2026-10-03): the "
+                   "two forces “are different animals and must not share a framework”."),
                 _table(
-                    ["Layer", "Label", "Condition", "Note"],
+                    ["Chip", "What it is measured against", "Units", "Gate", "Sustained?"],
                     [
-                        ["Stored quadrant", "Expansion",              "growth_score ≥ 0  AND  inflation_score ≥ 0",  "DB / Global Overview; sign-only, no momentum gate"],
-                        ["Stored quadrant", "Inflationary Boom",      "growth_score ≥ 0  AND  inflation_score < 0",  ""],
-                        ["Stored quadrant", "Stagflation",            "growth_score < 0  AND  inflation_score ≥ 0",  ""],
-                        ["Stored quadrant", "Disinflationary Slowdown","growth_score < 0  AND  inflation_score < 0", ""],
-                        ["Growth chip",     "Growth",       "Z > +gz",                   "Level-gated; momentum is a sub-state"],
-                        ["Growth chip",     "Transition",   "|Z| ≤ gz",                   ""],
-                        ["Growth chip",     "Retraction",   "Z < −gz",                   ""],
-                        ["— sub-state",     "accelerating", "Growth  AND  ΔMoM > gm",    "Annotation on a Growth chip, not a label"],
-                        ["— sub-state",     "flat",         "Growth  AND  |ΔMoM| ≤ gm",  ""],
-                        ["— sub-state",     "fading",       "Growth  AND  ΔMoM < −gm",   ""],
-                        ["Inflation chip",  "Inflation",    "Z > +iz  AND  ΔMoM > im",   ""],
-                        ["Inflation chip",  "Transition",   "|Z| ≤ iz  OR  momentum disagrees",  ""],
-                        ["Inflation chip",  "Disinflation", "Z < −iz  AND  ΔMoM < −im",  ""],
+                        ["Growth", "its own history (rolling Z-score)", "standard deviations",
+                         "|Z| > gz", "yes — 2 months"],
+                        ["Inflation", "the central bank's target", "percentage points",
+                         "|inflation − target| > tolerance_pp", "yes — 2 months"],
                     ]
                 ),
-                _p("Default thresholds: gz = 0.5, iz = 0.5, gm = 0.04, im = 0.05.  "
-                   "im gates the inflation chip; gm sets the accelerating/flat band of the growth "
-                   "sub-state and does not gate anything.  "
-                   "Adjust via the 'Regime Thresholds' button on the Regime History page; "
-                   "settings persist in localStorage.  Threshold lines are drawn on the scatter "
-                   "chart and the Regime History Z-score panels."),
+                _note("The consequence for reading the dashboard: “growth +0.5” and "
+                      "“inflation +0.5” are not comparable numbers and never were.  The first "
+                      "is half a standard deviation above this country's own normal; the second "
+                      "is half a percentage point above the central bank's target."),
+                _sub("Growth chip — relative, level-only (changed 2026-10-06)"),
+                _p("Growth when the composite growth Z exceeds +gz, Retraction below −gz, "
+                   "Transition otherwise, with the condition held for sustained_months "
+                   "consecutive months (default 2).  The month-over-month change does not gate "
+                   "it.  Validated against NBER recession dating, which is independent of every "
+                   "series ingested here: of the 209 months whose growth Z sat above the level "
+                   "gate, zero fall inside an NBER recession — accelerating, flat or fading "
+                   "alike — and a high-but-flat month sits a median 77 months from the next "
+                   "recession onset.  The old rule pushed those months into Transition, a bucket "
+                   "that is 23%-within-a-year of a recession.  Ray's ruling: “if the level is "
+                   "below the threshold, the regime is not Growth, regardless of momentum”."),
+                _p("Momentum did not disappear, it moved down a level.  A Growth reading carries "
+                   "a sub-state annotation — accelerating (ΔMoM > gm), flat (|ΔMoM| ≤ gm) or "
+                   "fading (ΔMoM < −gm).  It annotates rather than labels because rebuilding "
+                   "the same split on the Chicago Fed's independently-weighted CFNAI-MA3 "
+                   "reproduces it only weakly (54% sub-state agreement; the accelerating-vs-flat "
+                   "separation on forward realized GDP falls from +0.39pp to +0.21pp).  It is "
+                   "deliberately growth-only: the equivalent split on the Retraction side "
+                   "separates nothing at all (+1.42 / +1.01 / +1.43pp)."),
+                _sub("Inflation chip — absolute, anchored to target (changed 2026-10-08)"),
+                _p("Inflation when the gap between measured inflation and the central bank's "
+                   "target exceeds +bands.tolerance_pp (default 0.5 percentage points), "
+                   "Disinflation below −tolerance, Transition otherwise, same sustained-months "
+                   "condition.  The gap comes from indicators.inflation_anchor.gap_series, which "
+                   "takes each country's gap series in configured order — the US leads with core "
+                   "PCE because that is the Fed's operational guide.  The tolerance is uniform "
+                   "across countries on purpose: official bands run from ±0.5pp to ±2pp, and "
+                   "using each country's own would make “Above Target” mean something "
+                   "different in every column of a cross-country dashboard.  Each country's own "
+                   "official band is recorded in the config for reference only."),
+                _p("Why the change.  Scoring inflation against its own recent history said "
+                   "“below normal” in a month when headline CPI was 3.4% and the Fed was hiking "
+                   "to 3.75–4.00%, because every post-2019 window is dominated by the 2021–23 "
+                   "shock.  The same month's distance from target said “above target”, which is "
+                   "the fact the central bank and the bond market were acting on.  The retired "
+                   "momentum gate (im) had only ever stood in for a level gate that did not "
+                   "work: dyn_iz was pinned at its 0.15σ floor for 10 of 14 countries while "
+                   "typical |inflation Z| ran 2.3–4.6× that, so the level cleared in 85% of "
+                   "months and momentum did 64 of the 82 percentage points of gating.  Measured "
+                   "effect of the fix: 18% → 67% of months decisive, median episode 1.3 → 9.8 "
+                   "months, flip rate 1.9 → 1.4/yr."),
+                _note("A caller that supplies no gap gets Transition, never a silent fallback to "
+                      "the retired Z rule.  A missing anchor is therefore visible on screen "
+                      "(everything reads Transition) rather than quietly wrong.  Five countries "
+                      "run on an annual IMF inflation bridge and sit ~9 months stale for most of "
+                      "the year; the chip still fires but is labelled stale, because muting them "
+                      "would be worse than saying so."),
+                _sub("Thresholds — and what each one actually does"),
+                _table(
+                    ["Key", "Default", "What it gates", "Where it lives"],
+                    [
+                        ["gz", "0.5 σ", "the Growth chip (scaled per month in dynamic mode)",
+                         "Regime Thresholds modal"],
+                        ["gm", "0.04", "nothing — sets the accelerating/flat band of the growth "
+                                       "sub-state", "Regime Thresholds modal"],
+                        ["iz", "0.5 σ", "nothing on the chip — the inflation RELATIVE-Z display "
+                                       "band on Regime History and the Signals pages",
+                         "Regime Thresholds modal"],
+                        ["tolerance_pp", "0.5 pp", "the Inflation chip",
+                         "config/inflation_anchor.yaml — deliberately not a slider"],
+                        ["dynamic", "True (ON)", "whether gz is recomputed per month",
+                         "Regime Thresholds modal"],
+                        ["conc_adj", "False", "US only — widens gz when capex is concentrated",
+                         "Regime Thresholds modal"],
+                        ["im", "— retired —", "nothing; removed 2026-10-08 along with its slider",
+                         "—"],
+                    ]
+                ),
+                _note("Settings persist in browser localStorage under a version stamp.  A store "
+                      "written against older defaults migrates to the current ones, while a "
+                      "choice made under today's rules is honoured exactly — added 2026-10-07 "
+                      "after returning browsers were found running retired classifier rules.  "
+                      "The inflation chip's gate is not on a slider because it is a property of "
+                      "the central bank's mandate, not a viewer preference."),
                 _sub("Dynamic thresholds (added 2026-07-05, ON by default since 2026-07-09)"),
-                _p("The same modal has a 'Use dynamic thresholds (Ray Dalio algorithm)' checkbox, "
-                   "off by default.  When enabled, gz/iz stop being flat constants and are instead "
-                   "recomputed every period as: (1) a country-specific baseline — 0.6 × the "
-                   "24-month rolling standard deviation of that force's own Z-score history "
-                   "(look-ahead safe, shift(1)); (2) an inflation-only credit-tightness "
-                   "multiplier that widens iz when the Credit composite is very tight "
-                   "(credit_z > 1.5); (3) a volatility multiplier on both gz and iz — the "
-                   "12-month rolling standard deviation of the force's own Z-score history "
-                   "('vol of the vol', i.e. how erratic the composite itself has been recently — "
-                   "distinct from the market-based Volatility force in Section 7); (4) the three "
-                   "combine multiplicatively.  The manual gz/iz sliders become a fallback used only "
-                   "where there isn't yet enough history for a meaningful rolling calculation."),
-                _p("A separate correlation-divergence flag — not fed back into the thresholds — "
-                   "marks when Growth and Inflation have moved in opposite directions for 3 "
-                   "consecutive months, which Ray's framework associates with a policy-rate or "
-                   "credit-cycle shift breaking the usual co-movement pattern. It is computed "
-                   "(compute_dynamic_thresholds() in dashboard/charting.py) but not yet surfaced "
-                   "as its own UI badge."),
-                _note("Dynamic thresholds are ON by default (since 2026-07-09 — backtest G2 found "
-                      "dynamic >= fixed, so the default was flipped).  The checkbox in the Regime "
-                      "Thresholds modal turns them off; an explicitly stored 'off' is respected.  "
-                      "Note the consequence for reading the dashboard: the gz/iz values on the "
-                      "sliders are a BASE that gets scaled per month, so the threshold actually "
-                      "classifying a given month is usually not the slider value — the Regime "
-                      "History header shows the effective value with the base in parentheses.  "
-                      "Full algorithm spec: docs/Guidance/ray_dalio_review_log.md, punch item #23."),
+                _p("With dynamic thresholds on, gz is recomputed every period rather than held "
+                   "flat: (1) a country-specific baseline — 0.6 × the 24-month rolling standard "
+                   "deviation of that force's own Z-score history (look-ahead safe, shift(1)), "
+                   "floored at 0.15σ so the classifier does not become hypersensitive in "
+                   "unusually calm periods; (2) a volatility multiplier — the 12-month rolling "
+                   "standard deviation of the composite's own Z-score history (‘vol of the vol’, "
+                   "i.e. how erratic the composite itself has been recently, distinct from the "
+                   "market-based Volatility force in Section 7); (3) combined multiplicatively.  "
+                   "The algorithm also computes a credit-tightness multiplier on iz, which still "
+                   "scales the relative-Z display band but no longer reaches the chip — the "
+                   "inflation gate is an absolute distance from a published target, and scaling "
+                   "that by recent volatility would defeat the point of anchoring it."),
+                _note("Dynamic is ON by default (backtest G2 found dynamic never worse than "
+                      "fixed).  The checkbox in the Regime Thresholds modal turns it off, and an "
+                      "explicitly stored ‘off’ is respected.  Note the consequence for reading "
+                      "the dashboard: the gz slider is a BASE that gets scaled per month, so the "
+                      "threshold actually classifying a given month is usually not the slider "
+                      "value — the Regime History header shows the effective value with the base "
+                      "in parentheses (US 2026-10: base 0.50, effective 0.226).  "
+                      "Full algorithm spec: docs/Guidance/ray_dalio_review_log.md, punch "
+                      "item #23."),
+                _note("Capex-concentration adjustment (conc_adj, US only, default off): when IT "
+                      "investment supplies more than a quarter of all real GDP growth, a growth "
+                      "composite built from broad-economy signals is partly reading one sector's "
+                      "capex schedule, so the GROWTH threshold widens.  It never touches the "
+                      "score itself and never the inflation chip.  "
+                      "See docs/ai_bubble_monitor_plan.md §6."),
+                _sub("Divergence flag"),
+                _p("A correlation-divergence flag — deliberately NOT fed back into the "
+                   "thresholds — marks when Growth and Inflation have moved in opposite "
+                   "directions for 3 consecutive months, which Ray's framework associates with "
+                   "a policy-rate or credit-cycle shift breaking the usual co-movement "
+                   "pattern.  It is computed in compute_dynamic_thresholds() and surfaced as "
+                   "the amber DIVERGENCE badge on the Command Center and the regime strip "
+                   "(shipped 2026-07-09)."),
                 _sub("What actually feeds the regime label"),
-                _p("A common question after the 2026-07 changes: with five forces now computed, "
-                   "how many of them drive the regime category?  The answer is deliberately narrow, "
-                   "following the Ray Dalio review — the label is classified from Growth and "
-                   "Inflation only.  Rate, the market Volatility force, Debt Stress, and the Cycle "
-                   "Health Index are each computed and displayed, but none of them enter the "
-                   "classification.  The one indirect exception is Credit: in dynamic mode, credit "
-                   "tightness (plus each composite's own recent noisiness and the country's rolling "
-                   "volatility) bends the ± thresholds that Growth and Inflation must cross — it "
-                   "moves the goalposts rather than becoming part of the score.  This was Ray's "
+                _p("A common question: with six forces now computed, how many of them drive the "
+                   "regime label?  The answer is deliberately narrow, following the Ray Dalio "
+                   "review — the label is classified from Growth and Inflation only.  Rate, the "
+                   "market Volatility force, Debt Stress and the Cycle Health Index are each "
+                   "computed and displayed, but none of them enter the classification.  The "
+                   "indirect exceptions all bend the GROWTH threshold rather than entering any "
+                   "score: the composite's own recent noisiness, the country's rolling "
+                   "volatility, and (US only, opt-in) capex concentration.  This was Ray's "
                    "explicit design: keep the classifier clean, let the supporting forces adjust "
                    "the bar instead of muddying the inputs."),
                 _regime_input_flow(),
                 _table(
                     ["Force / input", "Role in the regime label", "How it enters"],
                     [
-                        ["Growth score (+ momentum)", "Sets the Growth chip", "Direct input — classified"],
-                        ["Inflation score (+ momentum)", "Sets the Inflation chip", "Direct input — classified"],
-                        ["Credit tightness", "Raises the inflation threshold when credit is tight",
-                         "Indirect — bends thresholds (dynamic mode only)"],
-                        ["Composite noisiness", "Widens both thresholds when a force has been erratic",
-                         "Indirect — bends thresholds (dynamic mode only)"],
-                        ["Country rolling volatility", "Scales the baseline threshold per country",
+                        ["Growth score", "Sets the Growth chip", "Direct input — classified"],
+                        ["Inflation gap vs target", "Sets the Inflation chip",
+                         "Direct input — classified"],
+                        ["Inflation score (relative Z)", "None — shown as the secondary read",
+                         "Not in the label since 2026-10-08"],
+                        ["Growth ΔMoM", "Annotates a Growth chip accelerating/flat/fading",
+                         "Sub-state only — gates nothing"],
+                        ["Composite noisiness", "Widens the growth threshold when growth has "
+                                                "been erratic",
+                         "Indirect — bends the threshold (dynamic mode only)"],
+                        ["Country rolling volatility", "Scales the baseline growth threshold "
+                                                       "per country",
                          "Indirect — sets the baseline (dynamic mode only)"],
+                        ["Capex concentration (US)", "Widens the growth threshold",
+                         "Indirect — opt-in, off by default"],
+                        ["Credit tightness", "Scales the inflation relative-Z DISPLAY band",
+                         "Not in the label — display only since 2026-10-08"],
                         ["Rate score", "None — displayed alongside", "Not in the label"],
-                        ["Market Volatility force (VIX / realized vol)", "None — displayed alongside",
+                        ["Market Volatility force (VIX / realized vol)",
+                         "None — displayed alongside", "Not in the label"],
+                        ["Debt Stress", "None — separate long-cycle diagnostic",
                          "Not in the label"],
-                        ["Debt Stress", "None — separate long-cycle diagnostic", "Not in the label"],
-                        ["Cycle Health Index", "None — separate Global Overview metric", "Not in the label"],
+                        ["Cycle Health Index", "None — separate Global Overview metric",
+                         "Not in the label"],
                     ]
                 ),
-                _note("The 'composite noisiness' that bends the thresholds is the statistical "
-                      "jumpiness of the Growth/Inflation scores themselves (12-month rolling std of "
-                      "each composite's own Z-score) — it is NOT the market-based Volatility force "
-                      "(VIX / realized vol), which shares the word but does not feed the label."),
-                _note("The stored quadrant (DB / Global Overview) and the dashboard chips can "
-                      "diverge: if the Z-score is in the right half-plane but momentum is flat or "
-                      "negative, the chips show Transition while the stored quadrant still shows "
-                      "the named season.  This is intentional — the chips are the stricter, "
-                      "confirmation-required view."),
-                _p("Confidence = fraction of active signals whose direction agrees with the "
-                   "classified regime.  High disequilibrium means structural forces are far from "
-                   "their equilibrium levels across multiple force dimensions."),
+                _note("The ‘composite noisiness’ that bends the threshold is the statistical "
+                      "jumpiness of the Growth score itself (12-month rolling std of its own "
+                      "Z-score) — it is NOT the market-based Volatility force (VIX / realized "
+                      "vol), which shares the word but does not feed the label."),
+                _sub("The four seasons — geography, not a classifier"),
+                _p("A month's season is a pure function of its two chips: Growth + Inflation is "
+                   "an Inflationary Boom, Growth + Disinflation an Expansion, Retraction + "
+                   "Inflation a Stagflation, Retraction + Disinflation a Disinflationary "
+                   "Slowdown.  Any month where either chip reads Transition has no season and is "
+                   "labelled ‘Transition — no clear season’, which is roughly two months in "
+                   "three.  Deriving the season from the chips rather than recomputing it from "
+                   "levels is what makes it impossible for the Regime Map to name a season the "
+                   "chips do not support: a level-only version cannot see the sustained-months "
+                   "condition, and it named the UK an ‘Inflationary Boom’ in October 2026 "
+                   "against chips that read Transition / Inflation.  A separate positional "
+                   "helper is used only for background terrain and for the weight Monte Carlo, "
+                   "where a perturbed weight vector has no history to sustain."),
+                _note("The Regime Map's axes are therefore different quantities: east–west is "
+                      "the growth Z-score against its own history; north–south is inflation's "
+                      "distance from target in percentage points.  The map moved onto that axis "
+                      "on 2026-10-08 so that it could not contradict the chip."),
+                _sub("Stored quadrant — the older column, kept for continuity"),
+                _p("The database column `quadrant` is a different and much simpler rule, kept "
+                   "for the Global Overview table and historical replay: the signs of the two "
+                   "composite scores pick one of the four names, with no threshold, no sustained "
+                   "condition and no target anchoring.  It will therefore disagree with the chips "
+                   "often.  Where they disagree, the chips are the current rule."),
+                _sub("Confidence — Chip Direction Agreement (redefined 2026-10-07)"),
+                _p("For each force: the share of the signals that actually BUILD that composite "
+                   "whose own direction agrees with the composite's month-over-month heading, "
+                   "with inverted signals flipped so that a falling unemployment rate counts as "
+                   "agreeing with a rising growth chip.  The `confidence` column is the mean of "
+                   "the two per-force values.  It is computed in the pipeline, not live in the "
+                   "dashboard — which is where it used to live, and where it had drifted twice: "
+                   "it measured every signal tagged force=='growth' (19 for the US) rather than "
+                   "the 12 that build the composite, and it never flipped inverted signals.  "
+                   "Before 2026-10-07 the number measured agreement with the four-season "
+                   "QUADRANT, off a raw score >= 0 sign split that ignored the thresholds "
+                   "entirely; that is not what it means now."),
                 _note("Historical note: 2022 US shows Growth + Inflation rather than Retraction "
                       "because employment Z-scores were strongly positive.  Retraction correctly "
                       "appears from March 2023 when growth Z-scores turned negative."),
@@ -1542,9 +1768,14 @@ def get_layout() -> html.Div:
                 _copy_btn(_section_text(
                     "11 · Country Coverage & Rollout",
                     [
-                        "Current coverage (Phase 2 in progress): US (63 signals), "
-                        "Eurozone (34 signals), South Korea (22 signals). "
-                        "Japan is next; then UK, China, India, Brazil, Saudi Arabia, Russia.",
+                        "Current coverage: 14 economies, all live — US, Euro Area, UK, Japan, "
+                        "South Korea, China, India, Germany, Luxembourg, Brazil, Canada, "
+                        "Australia, Mexico, Indonesia. 556 distinct bound signals as of "
+                        "2026-12-10 (that count includes the page-only `fed.*`, `order.*` and "
+                        "bubble-gauge families, which feed no composite by design). The next "
+                        "tier under consideration, from Ray's own ranking, is Vietnam, Turkey, "
+                        "South Africa, Saudi Arabia and Singapore; Russia is blocked by the "
+                        "no-Rosstat constraint.",
                         "Country files: config/countries/{cc}_bindings.yaml (signal bindings) "
                         "+ config/countries/{cc}_composites.yaml (composite indicator lists). "
                         "The pipeline auto-discovers all *_bindings.yaml in this directory.",
@@ -1561,31 +1792,42 @@ def get_layout() -> html.Div:
                     tables=[(
                         ["Country", "Code", "Signals", "Status", "Key data sources"],
                         [
-                            ["United States", "US", "73", "✅ Live", "FRED, World Bank, IMF, OECD"],
-                            ["Eurozone",      "EZ", "37", "✅ Live (current account gap)", "Eurostat JSON, ECB SDW, World Bank, IMF"],
-                            ["United Kingdom","GB", "27", "✅ Live (CPI bridge post-2025-03)", "FRED OECD series, World Bank, IMF"],
-                            ["Japan",         "JP", "25", "✅ Live (annual CPI bridge)", "FRED, World Bank, IMF"],
-                            ["South Korea",   "KR", "26", "✅ Live (CPI bridge post-2025-04)", "FRED OECD series, World Bank, IMF"],
-                            ["China",         "CN", "32", "✅ Live (WB/IMF harmonized; trade = live monthly read)", "FRED (BIS credit, trade, rates), World Bank, IMF, COFER"],
-                            ["India",         "IN", "31", "✅ Live (live IP + 10y yield; CPI bridge)", "FRED (BIS credit, IP, trade, 10y), World Bank, IMF"],
-                            ["Germany",       "DE", "29", "✅ Live (all-live monthly feeds)", "FRED, Eurostat (IP geo=DE), World Bank, IMF"],
-                            ["Luxembourg",    "LU", "26", "✅ Live (financial-center caveats)", "FRED, World Bank, IMF"],
-                            ["Brazil",        "BR", "32", "✅ Live (Ray commodity pick; Selic rate)", "FRED (BIS credit, IP, trade, Selic), World Bank, IMF"],
-                            ["Canada",        "CA", "31", "✅ Live (Ray #1 pick; live IP + 10y/3m)", "FRED (BIS credit, IP, rates, unemp), World Bank, IMF"],
-                            ["Australia",     "AU", "30", "✅ Live (China-demand proxy; quarterly CPI)", "FRED (BIS credit, rates, unemp, trade), World Bank, IMF"],
-                            ["Mexico",        "MX", "31", "✅ Live (nearshoring; trade-only growth)", "FRED (BIS credit, rates, trade), World Bank, IMF"],
-                            ["Indonesia",     "ID", "30", "✅ Live (SE-Asia commodity; call-money rate)", "FRED (BIS credit, trade, reserves), World Bank, IMF"],
+                            ["United States", "US", "107", "✅ Live", "FRED, World Bank, IMF, OECD, BIS, FINRA, CFTC"],
+                            ["Eurozone",      "EZ", "39", "✅ Live (current account gap; no Debt Stress model)", "Eurostat JSON, ECB SDW, World Bank, IMF"],
+                            ["United Kingdom","GB", "31", "✅ Live (sticky inflation leg)", "ONS, FRED OECD series, World Bank, IMF"],
+                            ["Japan",         "JP", "31", "✅ Live (flexible-price inflation only)", "e-Stat, FRED, World Bank, IMF"],
+                            ["South Korea",   "KR", "30", "✅ Live (sticky inflation leg)", "FRED OECD series, World Bank, IMF"],
+                            ["China",         "CN", "37", "✅ Live (WB/IMF harmonized; trade = live monthly read)", "FRED (BIS credit, trade, rates), World Bank, IMF, COFER"],
+                            ["India",         "IN", "36", "✅ Live (live IP + 10y yield)", "FRED (BIS credit, IP, trade, 10y), World Bank, IMF"],
+                            ["Germany",       "DE", "33", "✅ Live (all-live monthly feeds)", "FRED, Eurostat (IP geo=DE), World Bank, IMF"],
+                            ["Luxembourg",    "LU", "30", "✅ Live (financial-center caveats)", "FRED, World Bank, IMF"],
+                            ["Brazil",        "BR", "39", "✅ Live (Ray commodity pick; Selic rate)", "BCB, FRED (BIS credit, IP, trade), World Bank, IMF"],
+                            ["Canada",        "CA", "35", "✅ Live (live IP + 10y/3m)", "FRED (BIS credit, IP, rates, unemp), World Bank, IMF"],
+                            ["Australia",     "AU", "34", "✅ Live (China-demand proxy; quarterly CPI)", "FRED (BIS credit, rates, unemp, trade), World Bank, IMF"],
+                            ["Mexico",        "MX", "37", "✅ Live (nearshoring; trade-only growth)", "FRED (BIS credit, rates, trade), World Bank, IMF"],
+                            ["Indonesia",     "ID", "37", "✅ Live (BPS inflation; call-money rate)", "BPS, FRED (BIS credit, trade, reserves), World Bank, IMF"],
                         ]
                     )],
                 )),
-                _p("Current coverage (Phase 2 in progress): United States (73 signals), "
-                   "Eurozone (37), United Kingdom (27), Japan (25), South Korea (26), "
-                   "China (32), India (31), Germany (29), Luxembourg (26), and the "
-                   "Ray-recommended commodity/trade axis added 2026-07-07: Brazil (32), "
-                   "Canada (31), Australia (30), Mexico (31), Indonesia (30). "
-                   "14 economies, 462 signals. Ray flagged the set was heavy on debt-cycle "
-                   "pillars and light on commodity exporters — Canada/Australia/Mexico/"
-                   "Indonesia close that gap."),
+                _p("Current coverage: 14 economies, all live.  United States (107 bound "
+                   "signals), Euro Area (39), United Kingdom (31), Japan (31), South Korea "
+                   "(30), China (37), India (36), Germany (33), Luxembourg (30), and the "
+                   "Ray-recommended commodity/trade axis added 2026-07-07: Brazil (39), "
+                   "Canada (35), Australia (34), Mexico (37), Indonesia (37) — 556 distinct "
+                   "signals in total, counted on 2026-12-10.  That count includes the "
+                   "page-only `fed.*`, `order.*` and bubble-gauge families, which feed no "
+                   "composite by design, so it is larger than the number of composite inputs.  "
+                   "Ray flagged that the original set was heavy on debt-cycle pillars and light "
+                   "on commodity exporters; Canada, Australia, Mexico and Indonesia close that "
+                   "gap."),
+                _note("Two coverage facts that change how a country's reads should be used.  "
+                      "(1) Only the US, Euro Area, UK and South Korea have a sticky "
+                      "(core or wage) component in their inflation basket; the other ten run on "
+                      "headline or annual CPI alone, which is a flexible price, so their "
+                      "inflation composite leads the trend rather than measuring it — see "
+                      "Section 19.  (2) The Debt Stress composite covers 13 countries; the Euro "
+                      "Area aggregate is the one gap, because it is not in the BIS "
+                      "debt-service dataset and has no free primary-balance series."),
                 _table(
                     ["Country", "Code", "Signals", "Status", "Key data sources"],
                     [
@@ -1631,7 +1873,6 @@ def get_layout() -> html.Div:
                          "Live HICP/unemployment/IP/10y yield; BIS credit 420% GDP "
                          "(financial-center intra-group vehicles — flow gauge, not "
                          "domestic leverage; documented in lu_bindings.yaml header)"],
-                        ["Brazil",        "BR", "—",  "🔄 Next", "World Bank, IMF"],
                     ]
                 ),
                 _p("Each country requires: binding instantiation → series ID verification "
@@ -2056,7 +2297,7 @@ def get_layout() -> html.Div:
                             ["EM-DAT disaster losses (Lens I)",   "Deferred — slot built, binding empty"],
                             ["ADF stationarity tests on debt ratios (B3)", "Planned — diagnostic only"],
                             ["Rolling-window sensitivity grid (C3, K1)",   "Phase 3 back-test"],
-                            ["Expanding-window Z-scores for back-test (C4)", "Phase 3 back-test"],
+                            ["Expanding-window Z-scores for back-test (C4)", "✅ Built — indicators/backtest.py replays on expanding-window shift(1) Z-scores, and the composites_pit table (2026-10-07) publishes the same construction for downstream consumers. See §19"],
                             ["OLS weight calibration (I1)",        "✅ Live — indicators/calibrate.py; advisory, user confirms changes"],
                             ["Dynamic momentum windows (D2)",      "Phase 3 — requires regime labels as input"],
                             ["Daily EA/KR equity index (Volatility force)", "Deferred — no free daily feed; monthly proxy in use, see data_source_wishlist.md"],
@@ -2064,7 +2305,7 @@ def get_layout() -> html.Div:
                             ["Credit-spread volatility component", "Deferred — buildable from existing spread signals, not yet built"],
                             ["ECB/BOK loan-demand series (Credit force, EZ/KR)", "Deferred — US-side resolved (DRSDCILM); EZ/KR unconfirmed"],
                             ["Debt-service-to-consumption/investment ratios", "Deferred — needs free PCE/investment denominator series"],
-                            ["Forward-looking Fed policy expectations", "✅ Resolved 2026-07-05 — FEDTARMD (FOMC dot-plot) confirmed free; not yet wired into the Rate basket"],
+                            ["Forward-looking Fed policy expectations", "✅ Closed 2026-07-06 — and closed by REJECTION. FEDTARMD (the FOMC dot-plot median) is a future-dated forecast snapshot, not an observation, so it cannot be a signal. policy.rate_expectations (2y yield − fed funds) was built instead, and the G3 vintage backtest confirmed its slot at CONTEXT 0.45 (incremental IC +0.15). Punch item A1, closed"],
                             ["Investment-layer roadmap (regime-conditional returns, factor tilts, risk budgeting)", "Out of scope — Allocation Layer project; see ray_dalio_review_log.md #12"],
                         ]
                     )],
@@ -2077,7 +2318,7 @@ def get_layout() -> html.Div:
                         ["EM-DAT disaster losses (Lens I)",   "Deferred — slot built, binding empty"],
                         ["ADF stationarity tests on debt ratios (B3)", "Planned — diagnostic only"],
                         ["Rolling-window sensitivity grid (C3, K1)",   "Phase 3 back-test"],
-                        ["Expanding-window Z-scores for back-test (C4)", "Phase 3 back-test"],
+                        ["Expanding-window Z-scores for back-test (C4)", "✅ Built — indicators/backtest.py replays on expanding-window shift(1) Z-scores, and the composites_pit table (2026-10-07) publishes the same construction for downstream consumers. See §19"],
                         ["OLS weight calibration (I1)",        "✅ Live — indicators/calibrate.py; advisory, user confirms changes via Importance Editor"],
                         ["Dynamic momentum windows (D2)",      "Phase 3 — requires regime labels as input"],
                         ["Daily EA/KR equity index (Volatility force)",
@@ -2097,8 +2338,13 @@ def get_layout() -> html.Div:
                          "Deferred 2026-07-05 — needs a free consumption (FRED PCE) or investment "
                          "denominator series; not yet sourced."],
                         ["Forward-looking Fed policy expectations (Rate force)",
-                         "✅ Data-feed resolved 2026-07-05 — FEDTARMD (FOMC dot-plot median) confirmed "
-                         "free via FRED as a forward-guidance proxy; not yet wired into the Rate basket."],
+                         "✅ Closed 2026-07-06 — and closed by REJECTION, not by shipping "
+                         "FEDTARMD.  The FOMC dot-plot median is a future-dated forecast "
+                         "snapshot, not an observation of anything, so it cannot be a signal "
+                         "under this project's contract.  Ray's own pick was built instead: "
+                         "policy.rate_expectations = 2y yield − fed funds, which the G3 vintage "
+                         "backtest confirmed earns its slot at CONTEXT 0.45 (incremental "
+                         "information coefficient +0.15).  Punch item A1, closed."],
                         ["Investment-layer roadmap (regime-conditional returns, factor tilts, dynamic "
                          "risk budgeting, scenario testing)",
                          "Out of scope for this repo — candidate for the separate Allocation Layer "
@@ -2123,6 +2369,12 @@ def get_layout() -> html.Div:
                     tables=[(
                         ["Date", "Change", "Sections affected"],
                         [
+                            ["2026-12-10", "**Documentation audit** (docs/doc_audit_2026-12-10.md). The dashboard went public and the banner on every page now points newcomers at the User Guide, so both that page and this one were audited claim-by-claim against the code. 17 drifted statements were found on /guide and 23 here, the worst being that both pages still described the inflation chip as a dual Z + momentum condition — a rule retired two months earlier. Also corrected here: the stored-quadrant table had Expansion and Inflationary Boom swapped against `_QUADRANT_LABELS`; the §8 dynamic-threshold paragraph said \"ON by default\" and \"off by default\" within one paragraph; the rendered confidence FORMULA was still the retired quadrant-agreement equation; and §11's copy text had said \"Japan is next\" since June. New §19 (limits), and §5 re-titled to separate momentum from breadth. No computation changed.", "1, 5, 7, 8, 11, 14, 15, 17, 19 (new)"],
+                            ["2026-10-09", "**Statistical bound established and recorded as a result, not a caveat** (indicators/panel.py). A regime→bond-return relationship CANNOT be demonstrated at conventional significance on this data. Three attempts: one country on overlapping forward windows looked significant and was an artifact of the overlap; independent-episode sampling killed it (the US inflation chip has fired in essentially one macro episode in 43 years); pooling 11 countries looked significant again (t −2.83 / −4.11) until co-movement was accounted for — mean pairwise correlation of monthly bond returns +0.42, so 11 countries are worth **2.1** effective and 4,191 country-months are worth ~800, giving adjusted t of **−1.24 / −1.80**, neither clearing 2. Effect sizes are correctly signed and stable; the evidence to call them real is not there. Use the chips as diagnosis, which is what Ray said they were for. No formula changed — what changed is what the dashboard claims.", "8, 19"],
+                            ["2026-10-09", "`signals.surprise` populated (0 → 345k of 368k rows) after passing Ray's incremental-R² gate, with real Philadelphia Fed SPF forecasts wired for growth.unemployment / payrolls / industrial_prod (33% of the US growth basket). **A bug of ours, shipped 2026-10-08 and fixed 2026-10-09:** the SPF industrial-production forecast was on a different index base than INDPRO (ratio 2.08 in 1985-95 → 1.05 today), which made that surprise average −1.84σ. Fixed by chaining growth RATES instead of comparing levels; a regression test now fails if any SPF surprise drifts past 0.5σ. Anything that pulled `signals.surprise` before 2026-10-09 must re-pull.", "3, 19"],
+                            ["2026-10-08", "Ray's impulse/persistence taxonomy completed (Ruling 2, same session): the inflation basket is classified into a flexible-price **impulse** and a sticky **persistence** sub-index, published side by side on the Command Center. Completing it surfaced a coverage fact that changes how ten of the fourteen inflation reads should be used: **only the US, Euro Area, UK and South Korea have a persistence member at all** (basket weight share 0.80 / 0.68 / 0.61 / 0.61). The other ten run on headline or annual CPI alone, which is a flexible price, so their inflation composite is a LEADING impulse index rather than a current-state gauge — now stated on the chip itself and in §19. Trimmed-mean measures are deliberately EXCLUDED from the persistence index: they are the external benchmarks the chip audit grades this dashboard against, and making them inputs would make that audit circular.", "7, 8, 11, 19"],
+                            ["2026-10-07", "**`*_momentum` renamed `*_breadth`** across all six forces — model field, database column, every internal read, and the UI labels. These were always the SHARE of contributing signals moving in the force's positive direction, never a rate of change, and the old name collided with the genuine month-on-month momentum shown in the same UI. Deliberately unchanged: the per-signal \"Momentum\" direction column and the \"Momentum Z (12mo)\" / \"Δ MoM\" readouts, which ARE momentum. Additive — the `*_momentum` columns are kept and still written with the identical value, so no consumer breaks.", "5"],
+                            ["2026-10-06", "Page and navigation consolidation. Three pages were merged away and two renamed, and every retired route is kept as an alias so existing links land on the charts rather than a \"not found\". Fed Monitor absorbed the standalone **Yield Curve** page as its new section ① and the **Central Bank Monitor** as section ⑦ (the one country-reactive section on an otherwise US-only page). **Valuations** merged into the Bubble Gauge page. Case Study Monitor → **Debt Cycle Monitor**; Validator Audit → **Regime Validator** — labels only: module names, routes and nav ids are unchanged on purpose.", "17"],
                             ["2026-10-08", "**Inflation chip re-anchored to the central bank TARGET.** The gate is now |inflation − target| beyond ±`bands.tolerance_pp` (0.5pp), held for `sustained_months`, from `indicators.inflation_anchor.gap_series`. The relative-Z gate and the `im` momentum gate are both retired, and the `im` slider is removed. Ray's 2026-10-03 Ruling 1, built then but wired only to a display card until now: \"inflation has a target... that\'s the anchor\", and growth and inflation \"are different animals and must not share a framework\". The momentum gate only ever stood in for a level gate that did not work — `dyn_iz` was pinned at its 0.15σ floor for 10 of 14 countries while typical |inflation Z| ran 2.3–4.6× that, so the level cleared in 85% of months and momentum did 64 of the 82 percentage points of gating. Measured effect: the inflation chip goes from 18% to 67% of months decisive, median episode 1.3 → 9.8 months, flip rate 1.9 → 1.4/yr. Growth is unchanged and deliberately still relative. `composites.growth_score` / `inflation_score` are unchanged in value; only the displayed chip moves.", "8, 15"],
                             ["2026-10-08", "**Inflation chip re-anchored to the central bank TARGET.** The gate is now |inflation − target| beyond ±`bands.tolerance_pp` (0.5pp), held for `sustained_months`, from `indicators.inflation_anchor.gap_series`. The relative-Z gate and the `im` momentum gate are both retired, and the `im` slider is removed. Ray's 2026-10-03 Ruling 1, built then but wired only to a display card until now: \"inflation has a target... that\'s the anchor\", and growth and inflation \"are different animals and must not share a framework\". The momentum gate only ever stood in for a level gate that did not work — `dyn_iz` was pinned at its 0.15σ floor for 10 of 14 countries while typical |inflation Z| ran 2.3–4.6× that, so the level cleared in 85% of months and momentum did 64 of the 82 percentage points of gating. Measured effect: the inflation chip goes from 18% to 67% of months decisive, median episode 1.3 → 9.8 months, flip rate 1.9 → 1.4/yr. Growth is unchanged and deliberately still relative. `composites.growth_score` / `inflation_score` are unchanged in value; only the displayed chip moves.", "8, 15"],
                         ["2026-10-07", "`confidence` REDEFINED as **Chip Direction Agreement**, and computed in the pipeline rather than live in the dashboard. It had been measuring agreement with the four-season QUADRANT, derived from a raw `score >= 0` sign split that ignored the regime thresholds entirely — the rule retired on 2026-07-06 when seasons became display-only map geography. It now carries the metric the dashboard actually shows: the share of the basket moving with the chip's heading (the sign of the composite's MoM delta). New per-force `growth_dir_agreement` / `inflation_dir_agreement` columns; `confidence` is their mean. Moving the computation into the engine also fixed two drifts in the dashboard's own version: it measured EVERY signal carrying force=='growth' (19 for the US) rather than the 12 that build the composite, and it never flipped `invert` signals, so a FALLING unemployment rate counted as disagreeing with a RISING growth chip. One implementation, over the same basket the score uses. Historical values changed; METHODOLOGY_VERSION bumped to 2026.10.07 so a consumer can tell this from a change in the world.", "8, 15"],
@@ -2187,6 +2439,12 @@ def get_layout() -> html.Div:
                 _table(
                     ["Date", "Change", "Sections affected"],
                     [
+                        ["2026-12-10", "**Documentation audit** (docs/doc_audit_2026-12-10.md). The dashboard went public and the banner on every page now points newcomers at the User Guide, so both that page and this one were audited claim-by-claim against the code. 17 drifted statements were found on /guide and 23 here, the worst being that both pages still described the inflation chip as a dual Z + momentum condition — a rule retired two months earlier. Also corrected here: the stored-quadrant table had Expansion and Inflationary Boom swapped against `_QUADRANT_LABELS`; the §8 dynamic-threshold paragraph said \"ON by default\" and \"off by default\" within one paragraph; the rendered confidence FORMULA was still the retired quadrant-agreement equation; and §11's copy text had said \"Japan is next\" since June. New §19 (limits), and §5 re-titled to separate momentum from breadth. No computation changed.", "1, 5, 7, 8, 11, 14, 15, 17, 19 (new)"],
+                        ["2026-10-09", "**Statistical bound established and recorded as a result, not a caveat** (indicators/panel.py). A regime→bond-return relationship CANNOT be demonstrated at conventional significance on this data. Three attempts: one country on overlapping forward windows looked significant and was an artifact of the overlap; independent-episode sampling killed it (the US inflation chip has fired in essentially one macro episode in 43 years); pooling 11 countries looked significant again (t −2.83 / −4.11) until co-movement was accounted for — mean pairwise correlation of monthly bond returns +0.42, so 11 countries are worth **2.1** effective and 4,191 country-months are worth ~800, giving adjusted t of **−1.24 / −1.80**, neither clearing 2. Effect sizes are correctly signed and stable; the evidence to call them real is not there. Use the chips as diagnosis, which is what Ray said they were for. No formula changed — what changed is what the dashboard claims.", "8, 19"],
+                        ["2026-10-09", "`signals.surprise` populated (0 → 345k of 368k rows) after passing Ray's incremental-R² gate, with real Philadelphia Fed SPF forecasts wired for growth.unemployment / payrolls / industrial_prod (33% of the US growth basket). **A bug of ours, shipped 2026-10-08 and fixed 2026-10-09:** the SPF industrial-production forecast was on a different index base than INDPRO (ratio 2.08 in 1985-95 → 1.05 today), which made that surprise average −1.84σ. Fixed by chaining growth RATES instead of comparing levels; a regression test now fails if any SPF surprise drifts past 0.5σ. Anything that pulled `signals.surprise` before 2026-10-09 must re-pull.", "3, 19"],
+                        ["2026-10-08", "Ray's impulse/persistence taxonomy completed (Ruling 2, same session): the inflation basket is classified into a flexible-price **impulse** and a sticky **persistence** sub-index, published side by side on the Command Center. Completing it surfaced a coverage fact that changes how ten of the fourteen inflation reads should be used: **only the US, Euro Area, UK and South Korea have a persistence member at all** (basket weight share 0.80 / 0.68 / 0.61 / 0.61). The other ten run on headline or annual CPI alone, which is a flexible price, so their inflation composite is a LEADING impulse index rather than a current-state gauge — now stated on the chip itself and in §19. Trimmed-mean measures are deliberately EXCLUDED from the persistence index: they are the external benchmarks the chip audit grades this dashboard against, and making them inputs would make that audit circular.", "7, 8, 11, 19"],
+                        ["2026-10-07", "**`*_momentum` renamed `*_breadth`** across all six forces — model field, database column, every internal read, and the UI labels. These were always the SHARE of contributing signals moving in the force's positive direction, never a rate of change, and the old name collided with the genuine month-on-month momentum shown in the same UI. Deliberately unchanged: the per-signal \"Momentum\" direction column and the \"Momentum Z (12mo)\" / \"Δ MoM\" readouts, which ARE momentum. Additive — the `*_momentum` columns are kept and still written with the identical value, so no consumer breaks.", "5"],
+                        ["2026-10-06", "Page and navigation consolidation. Three pages were merged away and two renamed, and every retired route is kept as an alias so existing links land on the charts rather than a \"not found\". Fed Monitor absorbed the standalone **Yield Curve** page as its new section ① and the **Central Bank Monitor** as section ⑦ (the one country-reactive section on an otherwise US-only page). **Valuations** merged into the Bubble Gauge page. Case Study Monitor → **Debt Cycle Monitor**; Validator Audit → **Regime Validator** — labels only: module names, routes and nav ids are unchanged on purpose.", "17"],
                         ["2026-08-19", "Ray Dalio consult (debt-growth-vs-income + productivity tactics): (1) new debt_income_spread feature — Spread = DebtGrowthRate − IncomeGrowthRate per sector (household/corporate/government), computed as YoY %-change of the existing debt/GDP ratio signals (no new sourcing needed); reserve-currency (US/EZ/JP) vs other-country tolerance tiers; warning/critical flags surfaced on Command Center, Debt Stress, and Relative Cycles alongside Sovereign Squeeze (kept as a distinct badge, not conflated). (2) ProdScore-vs-Growth-Z divergence read ('Early-stage competitive advantage' / 'Unsustainable-expansion watch') on the Productivity force-detail page and Command Center's Productivity Trend card, reusing the same gz threshold the Growth chip uses. (3) new growth.relative_ulc signal (OECD/IMF REER unit-labor-cost-based index via FRED, verified live for 10/14 countries; CN/IN/BR/ID documented as a gap) feeding a new Relative Cycles competitiveness ranking table.", "9, 7, — (new data lens)"],
                         ["2026-07-10", "Fed Monitor page added (/fed) — a US Federal Reserve dashboard from a two-part Digital Ray consult: five sections (short-term cycle, rates-vs-inflation, balance sheet/liquidity, turning points, and MP1→MP2→MP3 late-cycle monetization per 'How Countries Go Broke'). 8 new fed.* FRED series isolated under a 'fed' force so they feed the page only, NOT the composites or data-confidence score; 4 of Ray's AI-supplied FRED IDs were verified/corrected before binding. See §17.", "17 (new)"],
                         ["2026-07-10", "Composite age-decay made schedule-aware (Digital Ray consult): decay now runs on max(0, fill_age − release_grace[freq]) with grace D0/M1/Q4/A14, so a lower-frequency signal (e.g. quarterly GDP) keeps FULL weight through its normal release window and only decays once genuinely overdue — was raw fill-age (pure recency). Aligns the growth/inflation composite with the is_stale flag and the debt-stress module.", "7"],
@@ -2323,7 +2581,8 @@ def get_layout() -> html.Div:
                             ["2 Rates vs inflation", "Real rate; 5y5y forward inflation vs 2% (behind/ahead); core PCE; breakevens"],
                             ["3 Balance sheet / liquidity", "Fed assets YoY (QE/QT); Fed Treasury holdings; bank reserves; ON RRP (near-zero = QT bites reserves)"],
                             ["4 Turning points", "2y/10y inversion; real rate crossing 0; reserves/GDP ≈ 7% scarcity; 10y ACM term premium; HY-spread compression"],
-                            ["5 Late-cycle monetization", "Fed share of marketable debt (>20-25% & rising); Fed % of net new issuance (>30-40%); remittances/deferred asset (<0 = Fed losses); foreign share (falling); federal interest ÷ revenue (>15-20% danger)"],
+                            ["⑥ Late-cycle monetization", "Fed share of marketable debt (>20-25% & rising); Fed % of net new issuance (>30-40%); remittances/deferred asset (<0 = Fed losses); foreign share (falling); federal interest ÷ revenue (>15-20% danger)"],
+                            ["⑦ Central bank balance sheets", "The one country-reactive section on an otherwise hardcoded-US page: US / Euro Area / Japan, the three central banks with a live free source. Absorbed the standalone /central-bank page 2026-10-06; GB has no live free balance-sheet series"],
                         ]
                     )],
                     notes=[
@@ -2341,7 +2600,7 @@ def get_layout() -> html.Div:
                         "vetted by Ray Dalio.",
                     ],
                 )),
-                _p("A US Federal Reserve dashboard (/fed) from a Digital Ray consult: five sections "
+                _p("A US Federal Reserve dashboard (/fed) from a Digital Ray consult: seven sections "
                    "of time-series charts — short-term cycle, rates-vs-inflation, balance "
                    "sheet/liquidity, turning points, and MP1→MP2→MP3 late-cycle monetization (the "
                    "'How Countries Go Broke' panel). Curates existing signals + 8 new fed.* series "
@@ -2349,11 +2608,13 @@ def get_layout() -> html.Div:
                 _table(
                     ["Section", "Key signals & Ray's thresholds"],
                     [
-                        ["1 Short-term cycle", "Fed funds; real policy rate; 2y−funds; 2y/10y slope; SLOOS; corp spread"],
-                        ["2 Rates vs inflation", "Real rate; 5y5y forward vs 2%; core PCE; breakevens"],
-                        ["3 Balance sheet / liquidity", "Fed assets YoY; Fed Treasury holdings; reserves; ON RRP"],
-                        ["4 Turning points", "2y/10y inversion; real rate crossing 0; reserves/GDP ≈ 7%; 10y term premium; HY spread"],
-                        ["5 Late-cycle monetization", "Fed share of debt (>20-25%); Fed % of net new issuance (>30-40%); remittances/deferred asset (<0); foreign share; federal interest/revenue (>15-20%)"],
+                        ["① Yield curve", "Full term structure today; 10y−2y through time. Absorbed the standalone /yield-curve page 2026-10-06"],
+                        ["② Short-term cycle", "Fed funds vs 2y Treasury; real policy rate; 2y−funds; 2y/10y slope; SLOOS; corp spread"],
+                        ["③ Rates vs inflation", "Real rate; 5y5y forward vs 2%; core PCE; breakevens"],
+                        ["④ Balance sheet / liquidity", "Fed assets YoY; Fed Treasury holdings; reserves; ON RRP"],
+                        ["⑤ Turning points", "2y/10y inversion; real rate crossing 0; reserves/GDP ≈ 7%; 10y term premium; HY spread"],
+                        ["⑥ Late-cycle monetization", "Fed share of debt (>20-25%); Fed % of net new issuance (>30-40%); remittances/deferred asset (<0); foreign share; federal interest/revenue (>15-20%)"],
+                        ["⑦ Central bank balance sheets", "The one section that follows the country selector — US / Euro Area / Japan. Absorbed the standalone /central-bank page 2026-10-06. The Bank of England has no live free balance-sheet source: every FRED series for it is discontinued or years stale, which is a genuine gap"],
                     ]
                 ),
                 _note("Source: dashboard/fed_monitor.py + 8 fed.* bindings. All FRED IDs verified "
@@ -2427,6 +2688,278 @@ def get_layout() -> html.Div:
                       "verified. digitalray.ai output is an AI approximation of Dalio's framework, "
                       "not vetted by Ray Dalio."),
             ], title="18 · Market Expectations"),
+
+            # 19 ── Limits ──────────────────────────────────────────────────────
+            # Added 2026-12-10 with the documentation audit. Every section above
+            # documents what the machine computes; nothing documented what it has
+            # NOT been shown to do, which on a public site is the omission that
+            # can actually mislead. Sources are named per claim.
+            dbc.AccordionItem([
+                _copy_btn(_section_text(
+                    "19 · Limits of This Methodology",
+                    [
+                        "Every section above says what the machine computes. This one says what "
+                        "it has NOT been shown to do, and what its numbers must not be used for. "
+                        "These are findings with measurements behind them, not disclaimers.",
+
+                        "1 - NO DEMONSTRATED RELATIONSHIP TO ASSET RETURNS. A regime->bond-return "
+                        "relationship cannot be demonstrated at conventional statistical "
+                        "significance on this data. It was tested three ways in October 2026 "
+                        "(indicators/panel.py, indicators/backtest_g3.py). (a) One country on "
+                        "overlapping forward windows produced a significant result, and it was an "
+                        "artifact of the overlap - the same months counted many times. "
+                        "(b) Sampling independent episodes killed it: the US inflation chip has "
+                        "fired in essentially one macro episode in 43 years, and one episode is "
+                        "one observation. Ray's own bar for this kind of claim is 10-15 "
+                        "independent occurrences. (c) Pooling 11 countries looked significant "
+                        "again - t of -2.83 and -4.11, comfortably past the usual bar of 2 - "
+                        "until co-movement was accounted for. Mean pairwise correlation of "
+                        "monthly bond returns across the panel is +0.42, so the 11 countries are "
+                        "worth about 2.1 independent ones and the 4,191 country-months are worth "
+                        "roughly 800. Corrected, t falls to -1.24 and -1.80. Neither clears 2. "
+                        "The effect sizes come out correctly signed and stable across "
+                        "specifications, which is encouraging; the evidence to call them real is "
+                        "not there.",
+
+                        "The general lesson, which applies to any macro panel: a large sample of "
+                        "correlated observations is a small sample. Anyone quoting a t-statistic "
+                        "computed on ~5,000 country-months of macro data is overstating their "
+                        "evidence by roughly the square root of five. This project did it and had "
+                        "to withdraw it.",
+
+                        "WHAT THE CHIPS ARE FOR: diagnosis - knowing where in the machine you "
+                        "are. That is a different and more modest claim than prediction, and it "
+                        "is the claim this dashboard makes.",
+
+                        "2 - A STATE IS NOT AN ENVIRONMENT. The regime chip reports a STATE: a "
+                        "LEVEL - where is the economy now, relative to where it should be. A "
+                        "level legitimately has a middle, which is why Transition exists and is "
+                        "the modal reading. The All-Weather four-box framework (see the Assets by "
+                        "Environment page) reports an ENVIRONMENT: a DEVIATION - did growth or "
+                        "inflation come in above or below what was already priced. A deviation "
+                        "structurally cannot have a middle, because the sign of a continuous "
+                        "variable is positive or negative with probability 1; that is why the "
+                        "four boxes cover 100% of months and no Transition can appear in them. "
+                        "Both readings are correct and they answer different questions. RULE: "
+                        "never call both of them a 'regime', never use the chip as a beta input, "
+                        "and never display a box as 'what regime are we in'. Prices already embed "
+                        "the expected level - a bond does not care that inflation is 3%, it cares "
+                        "that inflation came in above the 3% that was already discounted. Measured "
+                        "confirmation on gold, which is not mechanically tied to any of these "
+                        "regressors: the level is the WEAKEST of the three bases (R-squared 0.011 "
+                        "level, 0.022 change, 0.018 discounted), which is exactly what 'the level "
+                        "is the discounted part' predicts. Full reasoning: "
+                        "docs/Guidance/regime_state_vs_environment_2026-10-08.md.",
+
+                        "3 - `composites` IS NOT POINT-IN-TIME; `composites_pit` IS. The "
+                        "`composites` table is deliberately rewritten in full on every pipeline "
+                        "run, so that when a threshold, weight or formula changes, ALL of history "
+                        "is re-read under the current rule and every month is comparable with "
+                        "every other month. That is correct for reading the machine and it is not "
+                        "changing. It is wrong for fitting a model across time, for two separate "
+                        "reasons: a past row is not stable, and a full-history Z-score is "
+                        "statistical look-ahead (a 2010 row is scored against a distribution that "
+                        "runs through today). `composites_pit` carries the same baskets and "
+                        "weights on expanding-window shift(1) Z-scores, so each month is scored "
+                        "only against observations strictly before it. The two differ "
+                        "materially: for the US, growth correlation 0.942 with the sign "
+                        "disagreeing in 14.6% of months, and inflation correlation 0.654 with the "
+                        "sign disagreeing in 24.5%. RULE: read `composites_pit` for anything "
+                        "FITTED across time, `composites` for reading the machine. Neither is "
+                        "vintage-corrected. Both carry a `methodology_version` and a `config_hash` "
+                        "so a consumer can tell 'the world changed' from 'the Indicators Machine "
+                        "changed its mind'. See docs/consumer_contract.md.",
+
+                        "4 - TEN OF FOURTEEN INFLATION COMPOSITES ARE A LEADING INDICATOR, NOT A "
+                        "MEASUREMENT. Ray's taxonomy (2026-10-03, Ruling 2) splits inflation into "
+                        "a flexible-price IMPULSE and a sticky PERSISTENCE. Only the US, Euro "
+                        "Area, UK and South Korea have a persistence member in their basket at "
+                        "all - a core or wage measure - with basket weight shares of 0.80, 0.68, "
+                        "0.61 and 0.61. The other ten (Japan, China, India, Germany, Luxembourg, "
+                        "Brazil, Canada, Australia, Mexico, Indonesia) run on headline or annual "
+                        "CPI alone, which is a flexible price, for the plain reason that free "
+                        "data for the others does not exist. A flexible-price index turns earlier "
+                        "than a core-weighted one: in Ray's own framing that half-year lead is 'a "
+                        "feature, not a bug', but it means such an index LEADS the trend rather "
+                        "than measuring where the trend is now. The Command Center says so on the "
+                        "chip. Note this is a statement about the composite, not about the chip's "
+                        "gate, which is anchored to target for all fourteen.",
+
+                        "5 - REVISIONS ARE ONLY MODELLED FOR THE US. Point-in-time VINTAGES - "
+                        "what a number looked like before the statistical agency revised it - are "
+                        "available from FRED/ALFRED only, which in practice means US series. "
+                        "Every other country is read on latest-revised data and carries "
+                        "vintage_available=false. A backtest on revised data flatters itself; the "
+                        "G3 vintage replay (US only) is the one place this project has tested "
+                        "against as-known data.",
+
+                        "6 - FOUR COMPOSITES ARE TOO FLAT TO FIT A BETA TO. A "
+                        "composite_variance_flags check warns that the Brazil, Mexico, Indonesia "
+                        "and China inflation composites have standard deviations of 0.016-0.177, "
+                        "which is too little variation to support a fitted coefficient. They are "
+                        "fine to read; they are not fine to regress against.",
+                    ],
+                    tables=[(
+                        ["Claim", "Status", "Where the measurement lives"],
+                        [
+                            ["The chips describe where the economy is", "Supported - and it is what they are for", "Sections 7-8; Regime Validator page"],
+                            ["The chips predict asset returns", "NOT demonstrated at conventional significance, even pooled across 11 countries", "indicators/panel.py; indicators/backtest_g3.py"],
+                            ["The chips rarely point the wrong DIRECTION", "Supported on US vintage data (wrong-direction ~0%)", "docs/backtests/pit_regime_backtest_g3_us.md"],
+                            ["A chip can serve as an All-Weather environment input", "NO - a state is a level, an environment is a deviation", "docs/Guidance/regime_state_vs_environment_2026-10-08.md"],
+                            ["`composites` rows are stable over time", "NO - by design. Use `composites_pit` for anything fitted", "docs/consumer_contract.md"],
+                            ["Every country's inflation composite measures current inflation", "NO - ten of fourteen are flexible-price only, so they lead", "indicators/inflation_anchor.basket_split_composition"],
+                            ["Any country's data is revision-corrected", "US only", "Section 2; indicators/backtest_g3.py"],
+                        ]
+                    )],
+                    notes=[
+                        "None of this is a reason to distrust the dashboard. It is the difference "
+                        "between a diagnostic instrument, which this is, and a forecasting model, "
+                        "which it is not and does not claim to be.",
+                        "If a future session finds evidence that moves any row of the table "
+                        "above, the place to record it is Section 15, and the claim column here "
+                        "should change with it.",
+                    ],
+                )),
+                _p("Every section above says what the machine computes.  This one says what it "
+                   "has NOT been shown to do.  These are findings with measurements behind them, "
+                   "not disclaimers."),
+                _sub("1 — No demonstrated relationship to asset returns"),
+                _p("A regime→bond-return relationship cannot be demonstrated at conventional "
+                   "statistical significance on this data.  It was tested three ways in October "
+                   "2026.  One country on overlapping forward windows produced a significant "
+                   "result, and it was an artifact of the overlap — the same months counted many "
+                   "times over.  Sampling independent episodes killed it: the US inflation chip "
+                   "has fired in essentially one macro episode in 43 years, and one episode is "
+                   "one observation, against Ray's own bar of 10–15.  Pooling 11 countries "
+                   "looked significant again, and that is the instructive failure."),
+                _table(
+                    ["Test", "t-statistic", "Verdict"],
+                    [
+                        ["Single country, overlapping forward windows", "significant",
+                         "Artifact — the same months counted many times"],
+                        ["Independent episodes only", "n too small",
+                         "One macro episode in 43 years is one observation"],
+                        ["11-country pool, naive", "−2.83 / −4.11",
+                         "Looks significant; treats 4,191 country-months as independent"],
+                        ["11-country pool, corrected for co-movement", "−1.24 / −1.80",
+                         "Neither clears 2 — this is the honest number"],
+                    ]
+                ),
+                _p("The correction is the whole point.  Mean pairwise correlation of monthly bond "
+                   "returns across the panel is +0.42, so the eleven countries are worth about "
+                   "2.1 independent ones and the 4,191 country-months are worth roughly 800.  "
+                   "The effect sizes come out correctly signed and stable across specifications, "
+                   "which is encouraging; the evidence to call them real is not there."),
+                _note("The general lesson, for any macro panel: a large sample of correlated "
+                      "observations is a small sample.  Anyone quoting a t-statistic computed on "
+                      "~5,000 country-months is overstating their evidence by roughly the square "
+                      "root of five.  This project did it and had to withdraw it.  "
+                      "Source: indicators/panel.py."),
+                _p("What the chips ARE for: diagnosis — knowing where in the machine you are.  "
+                   "That is a different and more modest claim than prediction, and it is the "
+                   "claim this dashboard makes."),
+                _sub("2 — A state is not an environment"),
+                _p("The regime chip reports a STATE: a level — where is the economy now, "
+                   "relative to where it should be.  A level legitimately has a middle, which is "
+                   "why Transition exists and is the modal reading.  The All-Weather four-box "
+                   "framework on the Assets by Environment page reports an ENVIRONMENT: a "
+                   "deviation — did growth or inflation come in above or below what was already "
+                   "priced.  A deviation structurally cannot have a middle, because the sign of a "
+                   "continuous variable is positive or negative with probability 1.  That is why "
+                   "the four boxes cover 100% of months and no Transition can appear in them."),
+                _table(
+                    ["", "Regime chip (this dashboard)", "All-Weather box"],
+                    [
+                        ["Question it answers", "Where is the economy vs its own history / target",
+                         "Did it come in above or below what was priced"],
+                        ["What it measures", "a LEVEL", "a DEVIATION"],
+                        ["Has a middle?", "yes — legitimately", "no — structurally"],
+                        ["Correct consumer", "humans reading the dashboard", "a beta regression"],
+                    ]
+                ),
+                _note("Rule: never call both of them a ‘regime’; never use the chip as a beta "
+                      "input; never display a box as ‘what regime are we in’.  Prices already "
+                      "embed the expected level — a bond does not care that inflation is 3%, it "
+                      "cares that inflation came in above the 3% that was already discounted.  "
+                      "Measured confirmation on gold, which is not mechanically tied to any of "
+                      "these regressors: the level is the WEAKEST of the three bases (R² 0.011 "
+                      "level, 0.022 change, 0.018 discounted) — exactly what ‘the level is the "
+                      "discounted part’ predicts.  "
+                      "Full reasoning: docs/Guidance/regime_state_vs_environment_2026-10-08.md."),
+                _sub("3 — `composites` is not point-in-time; `composites_pit` is"),
+                _p("The `composites` table is deliberately rewritten in full on every pipeline "
+                   "run, so that when a threshold, weight or formula changes, ALL of history is "
+                   "re-read under the current rule and every month is comparable with every "
+                   "other month.  That is correct for reading the machine and it is not "
+                   "changing.  It is wrong for fitting a model across time, for two separate "
+                   "reasons: a past row is not stable, and a full-history Z-score is statistical "
+                   "look-ahead — a 2010 row is scored against a distribution running through "
+                   "today, which 2010 did not have.  `composites_pit` carries the same baskets "
+                   "and weights on expanding-window shift(1) Z-scores, so each month is scored "
+                   "only against observations strictly before it."),
+                _table(
+                    ["US, live vs point-in-time", "Correlation", "Sign disagrees"],
+                    [
+                        ["growth_score", "0.942", "14.6% of months"],
+                        ["inflation_score", "0.654", "24.5% of months"],
+                    ]
+                ),
+                _note("Rule: read `composites_pit` for anything FITTED across time, `composites` "
+                      "for reading the machine.  Neither is vintage-corrected.  Both carry a "
+                      "`methodology_version` and a `config_hash`, so a consumer can tell ‘the "
+                      "world changed’ from ‘the Indicators Machine changed its mind’ — the "
+                      "manual version catches formula changes, the hash catches a weight edited "
+                      "through the importance editor, which no version string would.  "
+                      "See docs/consumer_contract.md."),
+                _sub("4 — Ten of fourteen inflation composites lead rather than measure"),
+                _p("Ray's taxonomy (2026-10-03, Ruling 2) splits inflation into a flexible-price "
+                   "IMPULSE and a sticky PERSISTENCE, published side by side.  Only four "
+                   "countries have a persistence member in their basket at all — a core or wage "
+                   "measure.  The other ten run on headline or annual CPI alone, which is a "
+                   "flexible price, for the plain reason that free data for the others does not "
+                   "exist.  A flexible-price index turns earlier than a core-weighted one: in "
+                   "Ray's framing that half-year lead is ‘a feature, not a bug’, but it means "
+                   "such an index LEADS the trend rather than measuring where it is now."),
+                _table(
+                    ["Country", "Persistence share of basket weight", "How to read its inflation composite"],
+                    [
+                        ["United States", "0.80", "Current-state gauge (core PCE, core CPI, wages)"],
+                        ["Euro Area", "0.68", "Current-state gauge (core HICP, labour cost index)"],
+                        ["United Kingdom", "0.61", "Current-state gauge (core CPI)"],
+                        ["South Korea", "0.61", "Current-state gauge (core CPI)"],
+                        ["JP, CN, IN, DE, LU, BR, CA, AU, MX, ID", "0.00",
+                         "LEADING impulse index — flexible-price only"],
+                    ]
+                ),
+                _note("This is a statement about the COMPOSITE, not about the chip's gate.  The "
+                      "chip is anchored to the central bank's target for all fourteen countries "
+                      "(Section 8); it is the continuous composite, and the relative-Z secondary "
+                      "read built from it, that carries this caveat.  "
+                      "Source: indicators.inflation_anchor.basket_split_composition, verified "
+                      "live 2026-12-10."),
+                _note("Trimmed-mean and median price measures are deliberately EXCLUDED from the "
+                      "persistence index even though Ray listed them, because they are the "
+                      "independent external benchmarks the chip audit grades this dashboard "
+                      "against.  Making them inputs would make that audit circular and destroy "
+                      "the only outside check there is.  Enforced by a test."),
+                _sub("5 — Revisions are only modelled for the US"),
+                _p("Point-in-time VINTAGES — what a number looked like before the statistical "
+                   "agency revised it — are available from FRED/ALFRED only, which in practice "
+                   "means US series.  Every other country is read on latest-revised data and "
+                   "carries vintage_available=false.  A backtest on revised data flatters itself; "
+                   "the G3 vintage replay (US only) is the one place this project has tested "
+                   "against as-known data."),
+                _sub("6 — Four inflation composites are too flat to fit a beta to"),
+                _p("A variance check warns that the Brazil, Mexico, Indonesia and China "
+                   "inflation composites have standard deviations of 0.016–0.177 — too little "
+                   "variation to support a fitted coefficient.  They are fine to read; they are "
+                   "not fine to regress against."),
+                _note("None of this is a reason to distrust the dashboard.  It is the difference "
+                      "between a diagnostic instrument, which this is, and a forecasting model, "
+                      "which it is not and does not claim to be.  If a future session finds "
+                      "evidence that moves any of these claims, the place to record it is "
+                      "Section 15."),
+            ], title="19 · Limits of This Methodology"),
 
         ], start_collapsed=True, always_open=True),
 

@@ -553,19 +553,30 @@ def build_formula_catalog(config: dict | None = None) -> list[dict[str, object]]
         },
         {
             "group": "Momentum",
-            "title": "Force momentum breadth",
+            # Renamed with the `*_momentum` -> `*_breadth` rename of
+            # 2026-10-07: this was never a rate of change.
+            "title": "Force breadth",
             "equation": r"M_F=\frac{N(\text{active signals moving force-positive})}{N(\text{active signals with direction})}",
-            "description": "Growth counts rising signals (falling for inverted unemployment); Inflation counts rising signals.",
+            "description": "Share of the contributing basket moving in the force-positive direction \u2014 a headcount, not a speed. Growth counts rising signals (falling, for inverted unemployment); Inflation counts rising signals.",
             "parameters": ["direction is based on the transformed signal's 3-month change"],
             "source": "indicators/composites.py::compute_composite_history",
         },
         {
             "group": "Confidence",
-            "title": "Regime confidence",
-            "equation": r"C=\frac{1}{2}\left(\frac{N_G^{agree}}{N_G}+\frac{N_I^{agree}}{N_I}\right)",
-            "description": "Average agreement within Growth and Inflation between component directions and the assigned quadrant.",
-            "parameters": [f"minimum active signals per force = {min_signals}", "empty direction set defaults to 50%"],
-            "source": "indicators/composites.py::compute_composite_history",
+            # Renamed and redefined 2026-10-07. The equation below is Chip
+            # Direction Agreement, which is what the `confidence` column
+            # actually holds; the old entry described the retired
+            # quadrant-agreement metric (`quadrant_confidence`, now only a
+            # fallback) and the Methodology page was rendering it as if it
+            # were live.
+            "title": "Chip direction agreement",
+            "equation": r"A_F=\frac{1}{|B_F|}\sum_{i\in B_F}\mathbb{1}\!\left[d_i^{adj}=\operatorname{sign}(\Delta F)\right],\qquad C=\operatorname{mean}(A_G,A_I)",
+            "description": "Share of the signals that BUILD each composite whose own direction agrees with that composite's month-on-month heading; inverted signals are flipped first. Stored as `confidence`, with per-force `growth_dir_agreement` / `inflation_dir_agreement`.",
+            "parameters": [f"minimum active signals per force = {min_signals}",
+                           "B_F = the contributing basket, not every signal tagged with the force",
+                           "d^adj flips `invert` signals, so falling unemployment agrees with rising growth",
+                           "a flat heading (dF = 0) yields null, not 50%"],
+            "source": "indicators/composites.py::compute_composite_history._dir_agreement",
         },
         {
             "group": "Disequilibrium",

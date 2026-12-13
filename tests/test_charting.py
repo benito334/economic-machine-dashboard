@@ -115,7 +115,18 @@ def test_formula_catalog_uses_live_composite_config():
 
     assert f"α = {alpha:g}" in by_title["Force/momentum weight tilt"]["parameters"]
     assert f"h = {half_life:g} months" in by_title["Observation-age decay"]["parameters"]
-    assert "compute_composite_history" in by_title["Regime confidence"]["source"]
+    # Renamed and redefined with the 2026-12-10 documentation audit: the entry
+    # titled "Regime confidence" still carried the RETIRED quadrant-agreement
+    # equation, which the Methodology page was rendering as if it were live.
+    # `confidence` has held Chip Direction Agreement since 2026-10-07.
+    conf = by_title["Chip direction agreement"]
+    assert "compute_composite_history" in conf["source"]
+    assert "quadrant" not in conf["description"].lower(), (
+        "the confidence formula must describe Chip Direction Agreement, not the "
+        "retired four-season quadrant agreement")
+    assert "Regime confidence" not in by_title, (
+        "the old title is a live reference on the Methodology page; rename both "
+        "or neither")
 
 
 def test_overview_page_is_routed_and_renders_table():
