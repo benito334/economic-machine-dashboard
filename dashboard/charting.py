@@ -4137,17 +4137,23 @@ def _threshold_display_chips(effective: "dict | None",
 
     def _chip(label: str, val: float, prec: int = 2,
               base_val: "float | None" = None) -> html.Span:
+        # Every number in this readout is a GATE HALF-WIDTH, not a reading, so
+        # it is rendered "±0.41", never "+0.41". Fixed 2026-12-12: the signed
+        # form made "I·GAP(PP) +0.50" look like a live gap of half a point when
+        # it is the 0.5pp tolerance — Luxembourg's actual gap that month was
+        # +2.87pp. Same defect as finding C2 of the 2026-12-10 audit (a gate
+        # presented as a reading), one page over, found while verifying it.
         parts = [
             html.Span(label, style={"color": "var(--muted-color)", "fontSize": "0.65rem",
                                     "textTransform": "uppercase", "letterSpacing": "0.05em",
                                     "marginRight": "3px"}),
-            html.Span(f"{val:+.{prec}f}" if prec > 1 else f"{val:.{prec}f}",
+            html.Span(f"±{val:.{prec}f}",
                       style={"color": "#E8A317", "fontFamily": "monospace", "fontSize": "0.75rem",
                              "fontWeight": "600"}),
         ]
         # Only worth the ink when the dynamic value actually moved off the base.
         if base_val is not None and abs(base_val - val) >= 0.005:
-            parts.append(html.Span(f"({base_val:.2f})",
+            parts.append(html.Span(f"(±{base_val:.2f})",
                                    style={"color": "var(--muted-color)", "fontSize": "0.62rem",
                                           "fontFamily": "monospace", "marginLeft": "3px",
                                           "opacity": "0.75"}))
@@ -4160,7 +4166,7 @@ def _threshold_display_chips(effective: "dict | None",
         _chip("G·Z", gz, 2, base_gz if dynamic else None), _dot(),
         # The inflation gate is an absolute distance from target and is NOT
         # volatility-scaled, so no dynamic base is shown beside it.
-        _chip("I·gap(pp)", _inflation_tolerance_pp(), 2), _dot(),
+        _chip("I·gap gate", _inflation_tolerance_pp(), 2), _dot(),
         # gm is untouched by the dynamic algorithm (step 6) — no base shown.
         # There is no I·Δ chip: the inflation leg is target-anchored as of
         # 2026-10-08 and no longer has a momentum gate to display.

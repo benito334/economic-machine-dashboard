@@ -1524,17 +1524,19 @@ def test_threshold_display_shows_effective_value_with_base_in_parens():
     eff  = {"gz": 0.226, "iz": 0.150, "gm": 0.05, "im": 0.05, "dynamic": True}
     base = {"gz": 0.50,  "iz": 0.50,  "gm": 0.05, "im": 0.05, "dynamic": True}
     text = "".join(_chip_text(c) for c in charting._threshold_display_chips(eff, base))
-    assert "+0.23" in text          # effective — what the classifier used
-    assert "(0.50)" in text         # base — what the slider is set to
+    assert "±0.23" in text          # effective — what the classifier used
+    assert "(±0.50)" in text         # base — what the slider is set to
     assert "DYNAMIC" in text
+    # Gate half-widths, never signed readings (see _chip, fixed 2026-12-12).
+    assert "+0.23" not in text and "+0.50" not in text
 
 
 def test_threshold_display_omits_base_when_dynamic_is_off():
     import dashboard.charting as charting
     static = {"gz": 0.5, "iz": 0.5, "gm": 0.05, "im": 0.05, "dynamic": False}
     text = "".join(_chip_text(c) for c in charting._threshold_display_chips(static))
-    assert "+0.50" in text
-    assert "(0.50)" not in text     # nothing to disambiguate
+    assert "±0.50" in text
+    assert "(±0.50)" not in text    # nothing to disambiguate
     assert "DYNAMIC" not in text
 
 
@@ -1543,7 +1545,7 @@ def test_threshold_display_omits_base_when_dynamic_did_not_move_it():
     import dashboard.charting as charting
     same = {"gz": 0.5, "iz": 0.5, "gm": 0.05, "im": 0.05, "dynamic": True}
     text = "".join(_chip_text(c) for c in charting._threshold_display_chips(same, same))
-    assert "(0.50)" not in text     # the tooltip prose still mentions parentheses
+    assert "(±0.50)" not in text    # the tooltip prose still mentions parentheses
     assert "DYNAMIC" in text
 
 
