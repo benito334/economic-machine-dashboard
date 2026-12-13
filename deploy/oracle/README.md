@@ -2,8 +2,9 @@
 
 This runs the **full stack** (pipeline + scheduler + charting, writable
 DuckDB) on an Oracle Cloud "Always Free" VM — not the read-only public demo
-(that's `deploy/cloudrun/`, a separate frozen-snapshot deploy path). This is
-meant to replace/supplement the NAS as the place the live system runs.
+(that's `deploy/cloudrun/`, a separate frozen-snapshot deploy path). It
+**has** replaced the NAS as the place the live system runs — the NAS is now a
+dev-only instance, brought up on demand (see the section below).
 
 Two pieces, both already in the repo:
 - `docker-compose.yml` reads `HOST_DATA_DIR`/`HOST_DB_DIR` from `.env` (falls
@@ -52,6 +53,64 @@ running stale code at the next nightly import.
 `REPO_DIR` in `pull-and-deploy.sh` and `indicators-deploy.service` still
 defaults to `/opt/...`; if that automation is ever enabled on THIS box,
 override it to the real path first or the unit fails on its first `cd`.
+
+---
+
+## The local (NAS) instance — on-demand since 2026-12-12
+
+**Nothing runs on the NAS by default.** `docker compose down` removed both
+`charting` and `scheduler` there, so there is no dashboard on :8502 and no
+nightly import on that box. Bring it up for development, take it down after.
+
+Why: the VM was verified fully independent at runtime on 2026-12-12 — its own
+repo clone from GitHub, its own `signals.duckdb` on its own boot volume, its
+own pipeline against FRED/WB/IMF/BIS, no NFS/CIFS/sshfs mount and no reference
+to the NAS anywhere in its config. The local instance was serving nothing. It
+was also duplicating the 03:00 America/Chicago import against the **same
+`FRED_API_KEY`**, finishing eight seconds apart — one keyed quota, two
+concurrent consumers.
+
+From `/mnt/data/projects/finance/indicators_machine` on the NAS:
+
+```bash
+docker compose up -d charting      # up for dev/viewing -> http://localhost:8502
+docker compose ps                  # status
+docker compose down                # down
+```
+
+```bash
+# up with fresh data (~6 min; the pipeline needs the write lock to itself,
+# so charting must be down while it runs)
+docker compose run --rm pipeline && docker compose up -d charting
+```
+
+```bash
+# after pulling code changes
+docker compose build charting && docker compose up -d charting
+```
+
+Four things that bite:
+
+- **`down`, never `stop`.** Both services carry `restart: always`, which is
+  stored on the *container*. A stopped container keeps the policy and the
+  daemon starts it again on the next reboot; `down` removes the container, so
+  the policy goes with it. Verified 2026-12-12: no container objects, no
+  systemd unit, no cron or `@reboot` entry refers to this project, so a NAS
+  reboot brings back nothing.
+- **Never bare `docker compose up -d`.** It also starts `scheduler` (resuming
+  nightly imports and the FRED-key collision) and fires `pipeline` as a
+  detached one-shot that then fights `charting` for the DuckDB write lock.
+  Name the service, every time.
+- **The local DB drifts while the instance is down**, frozen at whatever the
+  last import wrote. Stale badges on a freshly-raised local dashboard are
+  correct behaviour, not a bug — run the pipeline if the numbers matter, and
+  read the VM if you want today's machine.
+- **If the nightly import is ever wanted locally again** (`up -d charting
+  scheduler`), move one box's import off 03:00 first, or the two runs collide
+  on the shared FRED key.
+
+Deploying to the VM is unaffected by any of this: it pulls from GitHub, never
+from the NAS.
 
 ---
 
