@@ -2393,10 +2393,21 @@ def route_page(pathname: str, search: str = "", session: str = None, tz: str = N
 # this rides on that instead. No loop: the redirect sets "/relative",
 # route_page re-fires and writes page-trigger {"page": "/relative"}, and this
 # then returns no_update.
+#
+# The `window.location.pathname` guard is load-bearing, and it is the fix for a
+# bug that broke EVERY deep link on the public site (found 2026-12-10 by trying
+# to open /guide by URL). `page-trigger` is a dcc.Store whose initial data is
+# `{"page": "/"}`, and this callback does not set prevent_initial_call — so on
+# every full page load it fired once against that initial value, saw "/", and
+# redirected, no matter which path the visitor had actually asked for. A
+# bookmarked or shared /guide landed on Relative Cycles. Reading the browser's
+# own location as well means the initial-value firing is a no-op everywhere
+# except an actual visit to the root, which is the only case this is for.
 app.clientside_callback(
     "function(trig){"
     "  var p = (trig && trig.page) || '';"
-    "  if (p === '/') { return '/relative'; }"
+    "  var here = (window.location && window.location.pathname) || '/';"
+    "  if (p === '/' && here === '/') { return '/relative'; }"
     "  return window.dash_clientside.no_update;"
     "}",
     Output("url", "pathname"),
